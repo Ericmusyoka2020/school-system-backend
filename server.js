@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 const crypto = require('crypto');
 const express = require('express');
@@ -115,7 +114,6 @@ class QueryBuilder {
         const args = keys.map(k => sqlValue(this.patches[k]));
         let sql = `UPDATE ${table} SET ${keys.map(k => `${quoteIdentifier(k)} = ?`).join(', ')}`;
         const where = this.whereSql(args); sql += where.sql;
-        if (this.limitValue) sql += ` LIMIT ${Number(this.limitValue)}`;
         const updateResult = await db.execute({ sql, args });
         if (!this.returning) return { data: null, error: null };
         if (updateResult.rowsAffected === 0) return { data: null, error: null };
@@ -589,8 +587,14 @@ app.post('/api/class/students', async (req, res) => {
 app.patch('/api/class/students/:id', async (req, res) => {
   try {
     const { adm_no, full_name, guardian_name, guardian_id_no, guardian_phone } = req.body;
-    const admissionNumber = (adm_no || '').trim().toUpperCase();
-    if (!admissionNumber || !full_name?.trim()) return res.status(400).json({ error: 'Admission number and student name are required' });
+    const admissionNumber = String(adm_no || '').trim().toUpperCase();
+    const studentName = String(full_name || '').trim();
+    const guardianName = String(guardian_name || '').trim();
+    const guardianId = String(guardian_id_no || '').trim();
+    const guardianPhone = String(guardian_phone || '').trim();
+    if (!admissionNumber || !studentName || !guardianName || !guardianId || !guardianPhone) {
+      return res.status(400).json({ error: 'Admission number, student name, and all parent/guardian details are required' });
+    }
     const duplicate = await apiDb.from('students').select('id').ilike('adm_no', admissionNumber).single();
     if (duplicate.data && duplicate.data.id !== req.params.id) {
       return res.status(409).json({ error: 'This admission number is already assigned to another student' });
@@ -599,10 +603,10 @@ app.patch('/api/class/students/:id', async (req, res) => {
       .from('students')
       .update({
         adm_no: admissionNumber,
-        full_name: full_name.trim(),
-        guardian_name: guardian_name.trim(),
-        guardian_id_no: guardian_id_no.trim(),
-        guardian_phone: guardian_phone.trim()
+        full_name: studentName,
+        guardian_name: guardianName,
+        guardian_id_no: guardianId,
+        guardian_phone: guardianPhone
       })
       .eq('id', req.params.id)
       .select()
