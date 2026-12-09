@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clerks Portal — StackCrafts Studio School System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <nav class="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="font-bold text-white text-sm sm:text-lg">Clerks / Accounts Portal</h1>
+        <p id="clerk-school-sub" class="text-xs text-amber-400">StackCrafts Studio School System • Fees, Payments & Reminders</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+        <button id="btn-logout" onclick="logout(this)" class="hidden px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/40 disabled:opacity-60 text-rose-300">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 flex-1">
+    <section id="login-box" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 mt-6">
+      <h2 class="text-lg sm:text-xl font-bold text-white mb-1">StackCrafts Studio School System — Clerks Sign In</h2>
+      <p class="text-xs text-slate-400 mb-4">Password set by Admin (default: <code class="text-amber-400">clerks123</code>).</p>
+      <form onsubmit="handleClerkLogin(event)" class="space-y-3">
+        <input id="clerk-pass" type="password" required placeholder="Enter Clerks Password" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-semibold text-sm">Enter Clerks Portal</button>
+      </form>
+    </section>
+
+    <section id="clerk-box" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-400">Academic Year:</span>
+          <select id="clerk-year" onchange="renderClerks()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-400 font-bold"></select>
+          <span class="text-slate-400 ml-1">Grade/Class:</span>
+          <select id="filter-class" onchange="renderClerks()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"></select>
+          <select id="fee-balance-sort" onchange="renderClerks()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"><option value="name">Sort: Student Name</option><option value="balance-desc">Sort: Highest Balance</option><option value="balance-asc">Sort: Lowest Balance</option></select>
+        </div>
+        <span class="text-[11px] text-amber-300">All fee rate edits & exclusions notify Admin automatically.</span>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-white text-base">Non-Fee Payments & Clearing List</h3>
+            <p class="text-xs text-slate-400 mt-1">Broken school property, lost books/items, witnesses, and staff recorder details.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="fee-pdf-class" onchange="updateFeePdfStudents()" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="ALL">All Classes</option></select>
+            <select id="fee-pdf-student" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="ALL">All Students</option></select>
+            <select id="fee-pdf-term" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="ALL">All Terms</option><option value="1">Term 1</option><option value="2">Term 2</option><option value="3">Term 3</option></select>
+            <button type="button" onclick="printFeeBalances()" class="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold">Download Fee Balances PDF</button>
+            <button type="button" onclick="printPaymentReceipts()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Download Payment Receipts PDF</button>
+            <button type="button" onclick="printNonFeeList()" class="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold">Download Non-Fee List PDF</button>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="op-search" type="search" oninput="renderOtherPayments()" placeholder="Search student name or admission number" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <select id="op-status-filter" onchange="renderOtherPayments()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option value="ALL">All Bill Statuses</option><option value="UNCLEARED">Not Cleared</option><option value="CLEARED">Cleared</option></select>
+        </div>
+        <form onsubmit="recordOtherPayment(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <select id="op-student" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+          <select id="op-category" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option>Broken School Property</option><option>Lost Book</option><option>Lost Item</option><option>Damage</option><option>Other</option></select>
+          <input id="op-reason" type="text" required placeholder="Item or exact reason" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="op-amount" type="number" min="1" required placeholder="Amount required KES" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="op-witness" type="text" placeholder="Witness name" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="op-recorder" type="text" required placeholder="Recorder name" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <select id="op-role" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option>Teaching Staff</option><option>Lab Technician</option><option>Non-Teaching Staff</option><option>Other Staff</option></select>
+          <button type="submit" class="px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold">Record Charge</button>
+        </form>
+        <div id="other-payments-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-white text-base">Edit Term Fee Amounts & Extra Items</h3>
+            <p class="text-xs text-slate-400">Adjust Lunch, Tuition/MD, Transport, etc. or add new payable items (e.g. Emergency Fund). Admin is notified of every change.</p>
+            <div id="fee-structure-editor" class="space-y-2"></div>
+            <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
+              <input id="new-fee-item-name" type="text" placeholder="New Item (e.g. Emergency Fund)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+              <div class="flex gap-2">
+                <input id="new-fee-item-amt" type="number" min="0" placeholder="KES" class="w-24 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" />
+                <button type="button" onclick="addFeeStructureItem(this)" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-semibold">+ Add</button>
+              </div>
+            </div>
+            <button type="button" onclick="saveFeeStructure(this)" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold">
+              Save Fee Amounts & Notify Admin
+            </button>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-base mb-1">Record Student Payment</h3>
+            <p class="text-xs text-slate-400 mb-4">Records payment under the selected Academic Year & Term.</p>
+            <form onsubmit="recordPayment(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Search Student by Name or Admission Number</label>
+                <input id="pay-student-search" type="search" oninput="filterPaymentStudents()" placeholder="Type name or admission number" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white mb-2" />
+                <select id="pay-student" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-slate-300 mb-1">Term</label>
+                  <select id="pay-term" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+                    <option value="1">Term 1</option>
+                    <option value="2">Term 2</option>
+                    <option value="3">Term 3</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-300 mb-1">Payment Date</label>
+                  <input id="pay-date" type="date" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Reason / Category</label>
+                <select id="pay-cat" onchange="toggleOther()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+              </div>
+              <div id="other-box" class="hidden">
+                <label class="block text-xs text-slate-300 mb-1">Specify Other Reason</label>
+                <input id="pay-other" type="text" placeholder="e.g. School Tour / Diary" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-slate-300 mb-1">Amount (KES)</label>
+                  <input id="pay-amount" type="number" min="1" required placeholder="2000" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-300 mb-1">Ref / Receipt</label>
+                  <input id="pay-ref" type="text" placeholder="MPESA123" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-xs font-semibold">+ Save Payment</button>
+            </form>
+            <div class="mt-4 border-t border-slate-800 pt-3"><h4 class="text-xs font-bold text-white mb-2">Recent Payments</h4><div id="recent-payment-list" class="space-y-2"></div></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-base mb-1">Students, Parent Contacts, Exclusions & Itemized Reminders</h3>
+          <p class="text-xs text-slate-400 mb-4">Click any item pill to mark <span class="text-rose-400 font-semibold">Not Included</span>. Fee reminders automatically list exact balances per item (Lunch, Transport, etc.) and total paid.</p>
+          <div id="clerk-students" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800 bg-slate-900/70 py-4 px-4 text-center text-xs text-slate-400">
+    <a href="https://stackcrafts.com" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300">Powered by StackCrafts Studio</a>
+  </footer>
+
+  <script>
+    const API_BASE = 'http://localhost:3000';
+    const apiUrl = p => `${API_BASE}${p}`;
+
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      try {
+        const response = await nativeFetch(input, init);
+        if ((init.method || 'GET').toUpperCase() !== 'GET') {
+          if (response.ok) toast('Update successful');
+          else {
+            let message = `Update failed (HTTP ${response.status})`;
+            try { const body = await response.clone().json(); if (body.error) message = body.error; } catch {}
+            toast(message, true);
+          }
+        }
+        return response;
+      } catch (error) {
+        toast(`Network error: could not reach the backend at ${API_BASE}`, true);
+        throw error;
+      }
+    };
+
+    async function runButtonAction(btn, fn) {
+      if (!btn || btn.dataset.busy === '1') return await fn();
+      const orig = btn.innerHTML;
+      btn.dataset.busy = '1';
+      btn.disabled = true;
+      btn.innerHTML = 'Processing...';
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        btn.dataset.busy = '0';
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function runFormAction(e, fn) {
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
+      await runButtonAction(btn, fn);
+    }
+
+    let DB = { settings: null, classes: [], students: [], payments: [], otherPayments: [] };
+    let editableFees = {};
+    const today = () => new Date().toISOString().split('T')[0];
+
+    function toast(msg, err = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border ${
+        err ? 'bg-rose-950 border-rose-500 text-rose-200' : 'bg-emerald-950 border-emerald-500 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    async function handleClerkLogin(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const res = await fetch(apiUrl('/api/auth/clerks'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('clerk-pass').value })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        sessionStorage.setItem('clerk_auth', '1');
+        document.getElementById('login-box').classList.add('hidden');
+        document.getElementById('clerk-box').classList.remove('hidden');
+        document.getElementById('btn-logout').classList.remove('hidden');
+        document.getElementById('pay-date').value = today();
+        await loadState();
+      });
+    }
+
+    function logout(btn) {
+      runButtonAction(btn, async () => {
+        sessionStorage.removeItem('clerk_auth');
+        location.reload();
+      });
+    }
+
+    function toggleOther() {
+      document.getElementById('other-box').classList.toggle('hidden', document.getElementById('pay-cat').value !== 'Other');
+    }
+
+    async function loadState() {
+      const res = await fetch(apiUrl('/api/state'));
+      DB = await res.json();
+      editableFees = { ...(DB.settings?.term_fees || {}) };
+
+      const schoolName = DB.settings?.school_name || 'StackCrafts Studio School System';
+      document.title = `Clerks Portal — ${schoolName}`;
+      document.getElementById('clerk-school-sub').textContent = `${schoolName} • Multi-Year Fees, Payments & Reminders`;
+
+      const years = DB.settings?.available_years || [2026];
+      const curYr = DB.settings?.current_year || years[years.length - 1];
+      const yrSel = document.getElementById('clerk-year');
+      const prevYr = yrSel.value;
+      yrSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      yrSel.value = prevYr && years.includes(Number(prevYr)) ? prevYr : String(curYr);
+
+      document.getElementById('filter-class').innerHTML =
+        `<option value="ALL">All Grades/Classes</option>` +
+        DB.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+      document.getElementById('fee-pdf-class').innerHTML = '<option value="ALL">All Classes</option>' + DB.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      updateFeePdfStudents();
+      renderFeeStructureEditor();
+      renderClerks();
+    }
+
+    function renderFeeStructureEditor() {
+      const entries = Object.entries(editableFees);
+      document.getElementById('fee-structure-editor').innerHTML = entries.map(([k, val]) => `
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-300 font-medium truncate">${k}</span>
+          <div class="flex items-center gap-1.5">
+            <input type="number" min="0" value="${val}" onchange="editableFees['${k.replace(/'/g, "\\'")}'] = Number(this.value)"
+              class="w-24 sm:w-28 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-right text-white" />
+            ${k !== 'Tuition/MD' ? `<button type="button" onclick="confirmDeleteFeeItem('${k.replace(/'/g, "\\'")}')" class="text-rose-400 hover:text-rose-300 px-1.5">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const cats = Object.keys(editableFees);
+      document.getElementById('pay-cat').innerHTML =
+        cats.map(c => `<option value="${c}">${c}</option>`).join('') +
+        `<option value="Other">Other (Custom Reason)</option>`;
+    }
+
+    async function addFeeStructureItem(btn) {
+      await runButtonAction(btn, async () => {
+        const name = document.getElementById('new-fee-item-name').value.trim();
+        const amt = Number(document.getElementById('new-fee-item-amt').value || 0);
+        if (!name) return toast('Enter an item name (e.g. Emergency Fund)', true);
+        editableFees[name] = amt;
+        document.getElementById('new-fee-item-name').value = '';
+        document.getElementById('new-fee-item-amt').value = '';
+        renderFeeStructureEditor();
+      });
+    }
+
+    async function saveFeeStructure(btn) {
+      await runButtonAction(btn, async () => {
+        const oldFees = DB.settings?.term_fees || {};
+        const diffs = [];
+        for (const [k, v] of Object.entries(editableFees)) {
+          if (!(k in oldFees)) diffs.push(`Added "${k}" at KES ${Number(v).toLocaleString()}/term`);
+          else if (Number(oldFees[k]) !== Number(v)) diffs.push(`Changed "${k}" from KES ${Number(oldFees[k]).toLocaleString()} to KES ${Number(v).toLocaleString()}/term`);
+        }
+        for (const k of Object.keys(oldFees)) {
+          if (!(k in editableFees)) diffs.push(`Removed "${k}"`);
+        }
+        const change_summary = diffs.length ? diffs.join('; ') : 'Saved fee structure.';
+
+        const res = await fetch(apiUrl('/api/clerks/fee-structure'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ term_fees: editableFees, change_summary })
+        });
+        if (!res.ok) return toast('Failed to update fee amounts', true);
+        toast('Fee structure updated & Admin notified!');
+        await loadState();
+      });
+    }
+
+    function getYearBreakdown(stu, yr) {
+      const rates = DB.settings?.term_fees || {};
+      const excl = stu.excluded_categories || {};
+      const pays = DB.payments.filter(p => p.student_id === stu.id && Number(p.academic_year || 2026) === yr && Number(p.reversed || 0) !== 1);
+
+      let annualExpected = 0;
+      let annualPaid = pays.reduce((s, p) => s + Number(p.amount), 0);
+      const itemBalances = [];
+
+      Object.entries(rates).forEach(([cat, termRate]) => {
+        if (excl[cat]) return;
+        const expected3Terms = Number(termRate || 0) * 3;
+        const paidForCat = pays.filter(p => p.category === cat).reduce((s, p) => s + Number(p.amount), 0);
+        const bal = Math.max(0, expected3Terms - paidForCat);
+        annualExpected += expected3Terms;
+        if (bal > 0) itemBalances.push(`${cat}: KES ${bal.toLocaleString()}`);
+      });
+
+      const totalBalance = Math.max(0, annualExpected - annualPaid);
+      return { annualExpected, annualPaid, totalBalance, itemBalances, pays, rates, excl };
+    }
+
+    function updateFeePdfStudents() {
+      const classId = document.getElementById('fee-pdf-class')?.value || 'ALL';
+      let students = classId === 'ALL' ? DB.students : DB.students.filter(s => s.class_id === classId);
+      document.getElementById('fee-pdf-student').innerHTML = '<option value="ALL">All Students</option>' + students.map(s => `<option value="${s.id}">${s.adm_no} - ${s.full_name}</option>`).join('');
+    }
+
+    function filterPaymentStudents() {
+      const yr = Number(document.getElementById('clerk-year').value || 2026);
+      const fc = document.getElementById('filter-class').value;
+      const query = (document.getElementById('pay-student-search')?.value || '').trim().toLowerCase();
+      let list = fc === 'ALL' ? DB.students : DB.students.filter(s => s.class_id === fc);
+      if (query) list = list.filter(s => `${s.full_name} ${s.adm_no}`.toLowerCase().includes(query));
+      document.getElementById('pay-student').innerHTML = (query ? list.map(s => {
+        const cls = DB.classes.find(c => c.id === s.class_id);
+        return `<option value="${s.id}">${s.adm_no} - ${s.full_name} (${cls?.name || ''})</option>`;
+      }).join('') : '') || '<option value="">Select a searched student</option>';
+    }
+
+    function confirmDeleteFeeItem(name) {
+      if (!confirm(`Remove "${name}" from the fee structure?`)) return;
+      delete editableFees[name];
+      renderFeeStructureEditor();
+      toast(`"${name}" removed. Save fee amounts to apply.`);
+    }
+
+    function renderClerks() {
+      const yr = Number(document.getElementById('clerk-year').value || 2026);
+      const fc = document.getElementById('filter-class').value;
+      const sort = document.getElementById('fee-balance-sort')?.value || 'name';
+      let list = fc === 'ALL' ? DB.students : DB.students.filter(s => s.class_id === fc);
+      if (sort === 'name') list = [...list].sort((a,b) => a.full_name.localeCompare(b.full_name));
+      if (sort === 'balance-desc') list = [...list].sort((a,b) => getYearBreakdown(b,yr).totalBalance - getYearBreakdown(a,yr).totalBalance);
+      if (sort === 'balance-asc') list = [...list].sort((a,b) => getYearBreakdown(a,yr).totalBalance - getYearBreakdown(b,yr).totalBalance);
+      const toggleableCats = Object.keys(DB.settings?.term_fees || {}).filter(k => k !== 'Tuition/MD');
+
+      document.getElementById('pay-student').innerHTML = '<option value="">Select a searched student</option>';
+      document.getElementById('op-student').innerHTML = list.map(s => `<option value="${s.id}">${s.adm_no} — ${s.full_name}</option>`).join('');
+      renderOtherPayments();
+      filterPaymentStudents();
+      renderRecentPayments();
+
+      document.getElementById('clerk-students').innerHTML = list.map(stu => {
+        const cls = DB.classes.find(c => c.id === stu.class_id);
+        const { annualExpected, annualPaid, totalBalance, itemBalances, pays, excl } = getYearBreakdown(stu, yr);
+        const termExpected = Math.round(annualExpected / 3);
+
+        const terms = [1, 2, 3].map(t => {
+          const tp = pays.filter(p => Number(p.term) === t).reduce((s, p) => s + Number(p.amount), 0);
+          return `<div class="bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs">
+            <span class="text-slate-400">Term ${t}:</span> <b class="text-emerald-400">${tp.toLocaleString()}</b> / ${termExpected.toLocaleString()}
+          </div>`;
+        }).join('');
+
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap justify-between items-start gap-2">
+            <div>
+              <p class="font-bold text-sm text-white">${stu.full_name} <span class="text-xs font-normal text-sky-300">(${stu.adm_no} • ${cls?.name || ''})</span></p>
+              <p class="text-xs text-slate-300 mt-0.5">Parent: <b>${stu.guardian_name}</b> • ID: <span class="font-mono text-amber-300">${stu.guardian_id_no}</span> • Phone: <span class="text-emerald-300">${stu.guardian_phone}</span></p>
+              <p class="text-[11px] text-slate-400 mt-1">Year ${yr} Total Due: <b>KES ${annualExpected.toLocaleString()}</b> • Paid: <b class="text-emerald-400">KES ${annualPaid.toLocaleString()}</b> • Balance: <b class="text-amber-400">KES ${totalBalance.toLocaleString()}</b></p>
+            </div>
+            <button onclick="sendItemizedReminder(this, '${stu.id}', ${yr})" class="px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/40 disabled:opacity-60 text-amber-300 text-xs font-semibold">
+              Send Itemized Reminder
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${toggleableCats.map(cat => {
+              const off = Boolean(excl[cat]);
+              return `<button onclick="toggleExcl(this, '${stu.id}', '${cat.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] border disabled:opacity-60 ${
+                off ? 'bg-rose-950/60 border-rose-500/40 text-rose-300' : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+              }">${cat}: <b>${off ? 'Not Included' : 'Included'}</b></button>`;
+            }).join('')}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${terms}</div>
+          ${itemBalances.length ? `<p class="text-[11px] text-amber-300/90">Pending Voteheads (${yr}): ${itemBalances.join(' | ')}</p>` : `<p class="text-[11px] text-emerald-400">All included items cleared for ${yr}.</p>`}
+        </div>`;
+      }).join('');
+    }
+
+    async function toggleExcl(btn, studentId, cat) {
+      await runButtonAction(btn, async () => {
+        const stu = DB.students.find(s => s.id === studentId);
+        const isExcluded = !Boolean(stu.excluded_categories?.[cat]);
+        const next = { ...(stu.excluded_categories || {}), [cat]: isExcluded };
+        const res = await fetch(apiUrl(`/api/clerks/students/${studentId}/exclusions`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ excluded_categories: next, changed_category: cat, is_excluded: isExcluded })
+        });
+        if (!res.ok) return toast('Failed to update exclusion', true);
+        toast(`${cat} marked as ${isExcluded ? 'Not Included' : 'Included'} (Admin notified)`);
+        await loadState();
+      });
+    }
+
+    async function recordPayment(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const yr = Number(document.getElementById('clerk-year').value || 2026);
+        const studentId = document.getElementById('pay-student').value;
+        if (!studentId) return toast('Search and select a student before recording payment', true);
+        const stu = DB.students.find(s => s.id === studentId);
+        const res = await fetch(apiUrl('/api/clerks/payments'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            student_id: stu.id,
+            class_id: stu.class_id,
+            academic_year: yr,
+            term: Number(document.getElementById('pay-term').value),
+            category: document.getElementById('pay-cat').value,
+            other_reason: document.getElementById('pay-other').value,
+            amount: Number(document.getElementById('pay-amount').value),
+            payment_date: document.getElementById('pay-date').value,
+            reference_code: document.getElementById('pay-ref').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        document.getElementById('pay-amount').value = '';
+        document.getElementById('pay-ref').value = '';
+        toast(`Payment recorded for Year ${yr}!`);
+        printSinglePaymentReceipt(data.payment);
+        await loadState();
+      });
+    }
+
+    function printSinglePaymentReceipt(payment) {
+      if (!payment) return;
+      const stu = DB.students.find(s => s.id === payment.student_id);
+      const cls = DB.classes.find(c => c.id === payment.class_id);
+      const reason = payment.category === 'Other' ? (payment.other_reason || 'Other') : payment.category;
+      const body = `<table><tbody><tr><th>Student</th><td>${stu?.full_name || '-'} (${stu?.adm_no || '-'})</td></tr><tr><th>Class</th><td>${cls?.name || '-'}</td></tr><tr><th>Academic Year / Term</th><td>${payment.academic_year} / Term ${payment.term}</td></tr><tr><th>Payment Reason</th><td>${reason}</td></tr><tr><th>Amount</th><td>KES ${Number(payment.amount).toLocaleString()}</td></tr><tr><th>Payment Date</th><td>${payment.payment_date || '-'}</td></tr><tr><th>Recorded Date / Time</th><td>${String(payment.created_at || '').replace('T', ' ').slice(0,19)}</td></tr><tr><th>Reference</th><td>${payment.reference_code || '-'}</td></tr></tbody></table>`;
+      openPrintDocument(`Payment Receipt - ${stu?.adm_no || 'Student'}`, body);
+    }
+
+    function renderRecentPayments() {
+      const fc = document.getElementById('filter-class')?.value || 'ALL';
+      const list = (DB.payments || []).filter(p => fc === 'ALL' || p.class_id === fc).slice(0, 12);
+      document.getElementById('recent-payment-list').innerHTML = list.length ? list.map(p => {
+        const stu = DB.students.find(s => s.id === p.student_id);
+        const reason = p.category === 'Other' ? (p.other_reason || 'Other') : p.category;
+        return `<div class="bg-slate-950 border ${Number(p.reversed) ? 'border-rose-700/50' : 'border-slate-800'} rounded-lg p-2 text-[11px]">
+          <p class="text-white font-semibold">${stu?.full_name || 'Student'} (${stu?.adm_no || '-'})</p>
+          <p class="text-slate-400">${reason} • KES ${Number(p.amount).toLocaleString()} • ${p.payment_date || ''} • ${String(p.created_at || '').replace('T',' ').slice(0,16)}</p>
+          ${Number(p.reversed) ? `<p class="text-rose-300">Reversed: ${p.reversal_reason || '-'}</p>` : `<div class="flex gap-2 mt-1"><button type="button" onclick="printRecordedPayment('${p.id}')" class="text-sky-300">Download Receipt</button><button type="button" onclick="reversePayment(this,'${p.id}')" class="text-rose-300">Reverse</button></div>`}
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500">No recent payments.</p>';
+    }
+
+    function printRecordedPayment(id) {
+      printSinglePaymentReceipt((DB.payments || []).find(p => p.id === id));
+    }
+
+    async function reversePayment(btn, id) {
+      await runButtonAction(btn, async () => {
+        const reason = prompt('Enter the reason for reversing this payment. This is required:');
+        if (!reason || !reason.trim()) return toast('A reversal reason is required', true);
+        const res = await fetch(apiUrl(`/api/clerks/payments/${id}/reverse`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reversal_reason: reason, reversed_by: 'Clerks Office' })
+        });
+        if (!res.ok) return toast('Failed to reverse payment', true);
+        toast('Payment reversed and Admin notified');
+        await loadState();
+      });
+    }
+
+    async function sendItemizedReminder(btn, studentId, yr) {
+      await runButtonAction(btn, async () => {
+        const stu = DB.students.find(s => s.id === studentId);
+        const { annualExpected, annualPaid, totalBalance, itemBalances } = getYearBreakdown(stu, yr);
+        const breakdownText = itemBalances.length
+          ? itemBalances.join(', ')
+          : 'No pending item balances';
+
+        const msg = `Dear ${stu.guardian_name}, fee statement for ${stu.full_name} (${stu.adm_no}) — Year ${yr}: Total Billed: KES ${annualExpected.toLocaleString()}, Total Amount Paid: KES ${annualPaid.toLocaleString()}, Remaining Balance: KES ${totalBalance.toLocaleString()} (${breakdownText}).`;
+
+        const res = await fetch(apiUrl('/api/announcements'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: `Itemized Fee Reminder (${yr}) — ${stu.full_name}`,
+            message: msg,
+            target_scope: 'STUDENT',
+            target_student_id: stu.id,
+            sender_role: 'Clerks Office',
+            is_fee_reminder: true
+          })
+        });
+        if (!res.ok) return toast('Failed to send reminder', true);
+        toast(`Itemized fee reminder sent for ${stu.full_name}`);
+      });
+    }
+
+    async function recordOtherPayment(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const studentId = document.getElementById('op-student').value;
+        const stu = DB.students.find(s => s.id === studentId);
+        const amount = Number(document.getElementById('op-amount').value);
+        const res = await fetch(apiUrl('/api/clerks/other-payments'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            student_id: studentId,
+            class_id: stu.class_id,
+            academic_year: Number(document.getElementById('clerk-year')?.value || new Date().getFullYear()),
+            category: document.getElementById('op-category').value,
+            reason: document.getElementById('op-reason').value,
+            amount,
+            balance: amount,
+            witness_name: document.getElementById('op-witness').value,
+            recorder_name: document.getElementById('op-recorder').value,
+            recorder_role: document.getElementById('op-role').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        e.target.reset();
+        toast('Non-fee charge recorded and added to clearing list');
+        await loadState();
+      });
+    }
+
+    function renderOtherPayments() {
+      const fc = document.getElementById('filter-class').value;
+      const list = (DB.otherPayments || []).filter(p => fc === 'ALL' || p.class_id === fc);
+      document.getElementById('other-payments-list').innerHTML = list.length ? list.map(p => {
+        const stu = DB.students.find(s => s.id === p.student_id);
+        const cls = DB.classes.find(c => c.id === p.class_id);
+        const unpaid = Number(p.balance || 0) > 0;
+        return `<div class="bg-slate-950 border ${unpaid ? 'border-amber-700/50' : 'border-emerald-700/50'} rounded-xl p-3 text-xs space-y-1">
+          <p class="font-bold text-white">${stu?.full_name || 'Unknown'} (${stu?.adm_no || '-'}) • ${cls?.name || ''}</p>
+          <p class="text-slate-300">${p.category}: ${p.reason}</p>
+          <p class="text-slate-400">Amount: <b class="text-white">KES ${Number(p.amount).toLocaleString()}</b> • Balance: <b class="text-amber-300">KES ${Number(p.balance).toLocaleString()}</b></p>
+          <p class="text-slate-400">Witness: ${p.witness_name || '-'} • Recorded by: ${p.recorder_name || '-'} (${p.recorder_role || '-'})</p>
+          <p class="text-slate-500">Recorded: ${String(p.recorded_date || '').replace('T', ' ').slice(0, 19)}</p>
+          ${unpaid ? `<button onclick="payOtherCharge(this, '${p.id}')" class="mt-2 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300">Record Clearing Payment</button>` : `<p class="text-emerald-400 font-bold">Cleared</p>`}
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500">No non-fee payments recorded.</p>';
+    }
+
+    async function payOtherCharge(btn, id) {
+      await runButtonAction(btn, async () => {
+        const p = DB.otherPayments.find(x => x.id === id);
+        const amountText = prompt(`Enter clearing amount (balance KES ${Number(p.balance).toLocaleString()}):`, String(p.balance));
+        if (!amountText) return;
+        const amount = Number(amountText);
+        if (!(amount > 0) || amount > Number(p.balance)) return toast('Enter a valid amount not above the balance', true);
+        const res = await fetch(apiUrl(`/api/clerks/other-payments/${id}/pay`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount, payment_date: new Date().toISOString() })
+        });
+        if (!res.ok) return toast('Failed to record clearing payment', true);
+        toast('Clearing payment recorded');
+        await loadState();
+      });
+    }
+
+    function openPrintDocument(title, body) {
+      const win = window.open('', '_blank');
+      win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #777;padding:6px;text-align:left}h1{font-size:20px}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>${title}</h1>${body}</body></html>`);
+      win.document.close();
+    }
+
+    function printPaymentReceipts() {
+      const yr = Number(document.getElementById('clerk-year').value || 2026);
+      const fc = document.getElementById('filter-class').value;
+      const students = fc === 'ALL' ? DB.students : DB.students.filter(s => s.class_id === fc);
+      let body = '<table><thead><tr><th>Date / Time</th><th>Year</th><th>Admission</th><th>Student</th><th>Term</th><th>Reason</th><th>Amount</th><th>Reference</th></tr></thead><tbody>';
+      for (const stu of students) {
+        const pays = DB.payments.filter(p => p.student_id === stu.id);
+        for (const p of pays) body += `<tr><td>${String(p.created_at || p.payment_date || '').replace('T', ' ')}</td><td>${p.academic_year}</td><td>${stu.adm_no}</td><td>${stu.full_name}</td><td>${p.term}</td><td>${p.category === 'Other' ? p.other_reason : p.category}</td><td>KES ${Number(p.amount).toLocaleString()}</td><td>${p.reference_code || '-'}</td></tr>`;
+      }
+      body += '</tbody></table>';
+      openPrintDocument('All-Years Fee Payment Receipts', body);
+    }
+
+    function printFeeBalances() {
+      const yr = Number(document.getElementById('clerk-year').value || 2026);
+      const fc = document.getElementById('filter-class').value;
+      const pdfClass = document.getElementById('fee-pdf-class')?.value || 'ALL';
+      const pdfStudent = document.getElementById('fee-pdf-student')?.value || 'ALL';
+      const pdfTerm = document.getElementById('fee-pdf-term')?.value || 'ALL';
+      let students = pdfClass === 'ALL' ? [...DB.students] : DB.students.filter(s => s.class_id === pdfClass);
+      if (pdfStudent !== 'ALL') students = students.filter(s => s.id === pdfStudent);
+      const sort = document.getElementById('fee-balance-sort')?.value || 'name';
+      if (sort === 'name') students.sort((a,b) => a.full_name.localeCompare(b.full_name));
+      if (sort === 'balance-desc') students.sort((a,b) => getYearBreakdown(b,yr).totalBalance - getYearBreakdown(a,yr).totalBalance);
+      if (sort === 'balance-asc') students.sort((a,b) => getYearBreakdown(a,yr).totalBalance - getYearBreakdown(b,yr).totalBalance);
+      let body = `<p>${pdfTerm === 'ALL' ? 'Annual' : `Term ${pdfTerm}`} fee balance report</p><table><thead><tr><th>Admission</th><th>Student</th><th>Class</th><th>Expected</th><th>Paid</th><th>Balance</th></tr></thead><tbody>`;
+      for (const stu of students) {
+        const cls = DB.classes.find(c => c.id === stu.class_id);
+        const report = getYearBreakdown(stu, yr);
+        let expected = report.annualExpected;
+        let paid = report.annualPaid;
+        if (pdfTerm !== 'ALL') {
+          const termNumber = Number(pdfTerm);
+          const termPays = report.pays.filter(p => Number(p.term) === termNumber && Number(p.reversed || 0) !== 1);
+          paid = termPays.reduce((sum,p) => sum + Number(p.amount || 0), 0);
+          expected = 0;
+          Object.entries(report.rates).forEach(([cat, rate]) => {
+            if (!report.excl[cat]) expected += Number(rate || 0);
+          });
+        }
+        const balance = Math.max(0, expected - paid);
+        body += `<tr><td>${stu.adm_no}</td><td>${stu.full_name}</td><td>${cls?.name || ''}</td><td>KES ${expected.toLocaleString()}</td><td>KES ${paid.toLocaleString()}</td><td>KES ${balance.toLocaleString()}</td></tr>`;
+      }
+      body += '</tbody></table>';
+      openPrintDocument(`Fee Balances — ${yr}`, body);
+    }
+
+    function printNonFeeList() {
+      const fc = document.getElementById('filter-class').value;
+      const list = (DB.otherPayments || []).filter(p => fc === 'ALL' || p.class_id === fc);
+      let body = '<table><thead><tr><th>Student</th><th>Item / Reason</th><th>Amount</th><th>Balance</th><th>Witness</th><th>Recorder</th><th>Recorded Date / Time</th><th>Status</th></tr></thead><tbody>';
+      for (const p of list) {
+        const stu = DB.students.find(s => s.id === p.student_id);
+        body += `<tr><td>${stu?.adm_no || ''} ${stu?.full_name || ''}</td><td>${p.category}: ${p.reason}</td><td>KES ${Number(p.amount).toLocaleString()}</td><td>KES ${Number(p.balance).toLocaleString()}</td><td>${p.witness_name || '-'}</td><td>${p.recorder_name || '-'} (${p.recorder_role || '-'})</td><td>${String(p.recorded_date || '').replace('T', ' ').slice(0, 19)}</td><td>${p.payment_status}</td></tr>`;
+      }
+      body += '</tbody></table>';
+      openPrintDocument('Non-Fee Payments / Clearing Checklist', body);
+    }
+
+    if (sessionStorage.getItem('clerk_auth') === '1') {
+      document.getElementById('login-box').classList.add('hidden');
+      document.getElementById('clerk-box').classList.remove('hidden');
+      document.getElementById('btn-logout').classList.remove('hidden');
+      document.getElementById('pay-date').value = today();
+      loadState();
+    }
+  </script>
+</body>
+</html>

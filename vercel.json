@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "server.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "server.js"
+    }
+  ],
+  "env": {
+    "TURSO_DATABASE_URL": "libsql://school-schooleric.aws-eu-central-1.turso.io",
+    "TURSO_AUTH_TOKEN": "@turso_auth_token"
+  }
+}

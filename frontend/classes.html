@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class Portal — StackCrafts Studio School System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <nav class="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="font-bold text-white text-sm sm:text-lg">Class Portal</h1>
+        <p id="cls-sub" class="text-xs text-sky-400">StackCrafts Studio School System • Roster, Subjects, Exams & Fees</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+        <button id="btn-logout" onclick="logout(this)" class="hidden px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/40 disabled:opacity-60 text-rose-300">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border"></div>
+
+  <div id="mark-assignment-modal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-5 sm:p-6 space-y-3 max-h-[90vh] overflow-y-auto">
+      <h3 id="mark-assignment-title" class="font-bold text-white text-base">Mark Assignment</h3>
+      <input id="mark-assignment-id" type="hidden" /><input id="mark-student-id" type="hidden" />
+      <div id="mark-question-list" class="space-y-3"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label class="text-xs text-slate-400 sm:col-span-1">Overall Marks<input id="mark-overall" type="number" min="0" class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" /></label>
+        <label class="text-xs text-slate-400 sm:col-span-2">Overall Feedback<textarea id="mark-feedback" rows="3" class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"></textarea></label>
+      </div>
+      <div class="flex justify-end gap-2"><button type="button" onclick="closeAssignmentMarking()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Close</button><button type="button" onclick="saveAssignmentMarking()" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-semibold">Save Marking</button></div>
+    </div>
+  </div>
+
+  <div id="edit-stu-modal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-3">
+      <h3 class="font-bold text-white text-base">Edit Student & Parent Details</h3>
+      <form onsubmit="saveEditedStudent(event)" class="space-y-3">
+        <input id="ed-id" type="hidden" />
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Admission Number</label>
+          <input id="ed-adm" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Student Full Name</label>
+          <input id="ed-name" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Parent / Guardian Name</label>
+          <input id="ed-gname" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Parent National ID</label>
+          <input id="ed-gid" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Parent Phone</label>
+          <input id="ed-gphone" type="text" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('edit-stu-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-xs font-semibold text-white">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 flex-1">
+    <section id="login-box" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 mt-6">
+      <h2 class="text-lg sm:text-xl font-bold text-white mb-1">StackCrafts Studio School System — Class Sign In</h2>
+      <p class="text-xs text-slate-400 mb-4">Select your grade/class and enter the password set by Admin.</p>
+      <form onsubmit="handleClassLogin(event)" class="space-y-3">
+        <select id="login-cls-id" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white"></select>
+        <input id="login-cls-pass" type="password" required placeholder="Class Portal Password" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white font-semibold text-sm">Open Class Portal</button>
+      </form>
+    </section>
+
+    <section id="cls-box" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5 sm:gap-2">
+          <button onclick="showTab('att')" id="t-att" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white">Daily Attendance</button>
+          <button onclick="showTab('students')" id="t-students" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">Students & Subjects</button>
+          <button onclick="showTab('exams')" id="t-exams" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">Exams & Subject Comments</button>
+          <button onclick="showTab('assignments')" id="t-assignments" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">Assignments</button>
+          <button onclick="showTab('fees')" id="t-fees" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">3-Term Fee Report</button>
+          <button onclick="showTab('notices')" id="t-notices" class="tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">Class Announcements</button>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs self-start sm:self-auto">
+          <span class="text-slate-400">Academic Year:</span>
+          <select id="cls-year" onchange="renderAll()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sky-400 font-bold"></select>
+        </div>
+      </div>
+
+      <div id="p-att" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h3 class="font-bold text-white text-base">Mark Daily Class Attendance</h3>
+          <div class="flex flex-wrap gap-2">
+            <input id="att-date" type="date" onchange="renderAtt()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <button onclick="saveAtt(this)" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-semibold">Save Attendance</button>
+          </div>
+        </div>
+        <div id="att-list" class="divide-y divide-slate-800 border border-slate-800 rounded-xl overflow-hidden"></div>
+      </div>
+
+      <div id="p-students" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="space-y-5">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Add New Student & Parent Details</h3>
+            <form onsubmit="addStudent(event)" class="space-y-2.5">
+              <input id="st-adm" type="text" required placeholder="Admission No (e.g. EHS/2026/010)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <input id="st-name" type="text" required placeholder="Student Full Name" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <input id="st-gname" type="text" required placeholder="Parent / Guardian Name" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <input id="st-gid" type="text" required placeholder="Parent National ID No" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <input id="st-gphone" type="text" required placeholder="Parent Phone (+254...)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-semibold">+ Add Student</button>
+            </form>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-1">Add New Subject to System</h3>
+            <p class="text-xs text-slate-400 mb-3">If a subject is not in the system, enter it here to make it available.</p>
+            <form onsubmit="addCustomSubject(event)" class="flex gap-2">
+              <input id="new-sub-name" type="text" required placeholder="e.g. Computer Studies" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold">+ Add</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Class Students, Edit Details & Subject Assignment</h3>
+          <div id="students-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div id="p-exams" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between"><label class="text-xs text-slate-400">Grade Rules</label><button type="button" onclick="addGradeRow()" class="px-2 py-1 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs">+ Add Grade</button></div>
+            <div id="grade-rule-list" class="space-y-1"></div>
+          </div>
+          <button type="button" onclick="saveExamSettings(this)" class="self-end px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Save Grade Rules</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="printExamSummary()" class="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold">Download Exam PDF</button>
+          <button type="button" onclick="printSubjectPerformance()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Download Subject Rankings PDF</button>
+          <button type="button" onclick="printPoorestPerformance()" class="px-3 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold">Download Poorest Performance PDF</button>
+        </div>
+        <form onsubmit="createExam(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 pb-4 border-b border-slate-800">
+          <input id="ex-name" type="text" required placeholder="Exam Name (e.g. End Term 1 Exam)" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <select id="ex-term" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+            <option value="1">Term 1</option><option value="2">Term 2</option><option value="3">Term 3</option>
+          </select>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-semibold">+ Create Exam</button>
+        </form>
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs text-slate-400">Exam (Selected Year):</label>
+            <select id="ex-select" onchange="renderExamSheet()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+            <select id="exam-subject-filter" onchange="renderExamSheet()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option value="ALL">All Subjects</option></select>
+            <input id="exam-student-search" type="search" oninput="renderExamSheet()" placeholder="Search name or admission no." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          </div>
+          <button onclick="saveExamResults(this)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold">Save Marks & Subject Comments</button>
+        </div>
+        <div id="exam-sheet" class="space-y-4"></div>
+      </div>
+
+      <div id="p-assignments" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Create Assignment</h3>
+          <form onsubmit="createAssignment(event)" class="space-y-2.5">
+            <input id="as-title" type="text" required placeholder="Assignment title" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <select id="as-subject" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+            <textarea id="as-instructions" rows="2" placeholder="Instructions" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></textarea>
+            <div class="space-y-2"><div class="flex justify-between items-center"><label class="text-xs text-slate-400">Numbered Questions</label><button type="button" onclick="addAssignmentQuestion()" class="px-2 py-1 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs">+ Add Question</button></div><div id="as-question-list" class="space-y-2"></div></div>
+            <select id="as-students" multiple size="5" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></select>
+            <p class="text-[11px] text-slate-500">Leave students unselected to assign to everyone.</p>
+            <div class="grid grid-cols-2 gap-2"><input id="as-opens" type="datetime-local" class="px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" /><input id="as-due" type="datetime-local" class="px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" /></div>
+            <input id="as-duration" type="number" min="0" placeholder="Timed duration in minutes (0 = no timer)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 text-white text-xs font-semibold">Send Assignment</button>
+          </form>
+        </div>
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Assignments, Opened & Submitted Answers</h3>
+          <div id="assignment-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div id="p-fees" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap justify-between gap-2 mb-3"><h3 class="font-bold text-white text-base">3-Term Class Fee Report (Selected Year)</h3><div class="flex flex-wrap gap-2"><select id="cls-fee-student" onchange="renderClassFees()" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="ALL">Whole Class</option></select><select id="cls-fee-term" onchange="renderClassFees()" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="ALL">All Terms</option><option value="1">Term 1</option><option value="2">Term 2</option><option value="3">Term 3</option></select><select id="cls-fee-sort" onchange="renderClassFees()" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"><option value="adm">Admission Number</option><option value="name">Student Name</option><option value="balance-desc">Highest Balance</option><option value="balance-asc">Lowest Balance</option></select><button type="button" onclick="printClassFeeReport()" class="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold">Download Fee PDF</button></div></div>
+        <div class="overflow-x-auto border border-slate-800 rounded-xl">
+          <table class="w-full text-left text-xs min-w-[620px]">
+            <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="p-3">Student</th>
+                <th class="p-3">Parent Name, ID & Phone</th>
+                <th class="p-3 text-right" id="cls-fee-head-term1">Term 1</th>
+                <th class="p-3 text-right" id="cls-fee-head-term2">Term 2</th>
+                <th class="p-3 text-right" id="cls-fee-head-term3">Term 3</th>
+                <th class="p-3 text-right">Year Balance</th>
+                <th class="p-3">Payments</th>
+              </tr>
+            </thead>
+            <tbody id="cls-fee-rows" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="p-notices" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Send Announcement to Class Students</h3>
+          <form onsubmit="sendClassNotice(event)" class="space-y-3">
+            <input id="cn-title" type="text" required placeholder="Title" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+            <textarea id="cn-msg" rows="4" required placeholder="Message for this class..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"></textarea>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-semibold">Send to Class</button>
+          </form>
+        </div>
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-bold text-white text-sm mb-3">Sent Class Announcements</h3>
+          <div id="cn-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800 bg-slate-900/70 py-4 px-4 text-center text-xs text-slate-400">
+    <a href="https://stackcrafts.com" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300">Powered by StackCrafts Studio</a>
+  </footer>
+
+  <script>
+    const API_BASE = 'http://localhost:3000';
+    const apiUrl = p => `${API_BASE}${p}`;
+
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      try {
+        const response = await nativeFetch(input, init);
+        if ((init.method || 'GET').toUpperCase() !== 'GET') {
+          if (response.ok) toast('Update successful');
+          else {
+            let message = `Update failed (HTTP ${response.status})`;
+            try { const body = await response.clone().json(); if (body.error) message = body.error; } catch {}
+            toast(message, true);
+          }
+        }
+        return response;
+      } catch (error) {
+        toast(`Network error: could not reach the backend at ${API_BASE}`, true);
+        throw error;
+      }
+    };
+
+    async function runButtonAction(btn, fn) {
+      if (!btn || btn.dataset.busy === '1') return await fn();
+      const orig = btn.innerHTML;
+      btn.dataset.busy = '1';
+      btn.disabled = true;
+      btn.innerHTML = 'Processing...';
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        btn.dataset.busy = '0';
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function runFormAction(e, fn) {
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
+      await runButtonAction(btn, fn);
+    }
+
+    let DB = { settings: null, classes: [], students: [], attendance: [], payments: [], exams: [], examResults: [], announcements: [], assignments: [], assignmentAnswers: [] };
+    let activeClassId = sessionStorage.getItem('cls_id') || '';
+    const today = () => new Date().toISOString().split('T')[0];
+
+    function toast(msg, err = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border ${
+        err ? 'bg-rose-950 border-rose-500 text-rose-200' : 'bg-emerald-950 border-emerald-500 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    async function initPublic() {
+      const res = await fetch(apiUrl('/api/state'));
+      DB = await res.json();
+      const schoolName = DB.settings?.school_name || 'StackCrafts Studio School System';
+      document.title = `Class Portal — ${schoolName}`;
+      document.getElementById('login-cls-id').innerHTML = DB.classes.map(c => `<option value="${c.id}">${c.name} (${c.teacher_name})</option>`).join('');
+
+      const years = DB.settings?.available_years || [2026];
+      const curYr = DB.settings?.current_year || years[years.length - 1];
+      const yrSel = document.getElementById('cls-year');
+      const prevYr = yrSel.value;
+      yrSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      yrSel.value = prevYr && years.includes(Number(prevYr)) ? prevYr : String(curYr);
+
+      if (activeClassId && DB.classes.some(c => c.id === activeClassId)) {
+        openDashboard();
+      }
+    }
+
+    async function handleClassLogin(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const classId = document.getElementById('login-cls-id').value;
+        const password = document.getElementById('login-cls-pass').value;
+        const res = await fetch(apiUrl('/api/auth/class'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classId, password })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        activeClassId = classId;
+        sessionStorage.setItem('cls_id', classId);
+        openDashboard();
+      });
+    }
+
+    function openDashboard() {
+      const schoolName = DB.settings?.school_name || 'StackCrafts Studio School System';
+      const cls = DB.classes.find(c => c.id === activeClassId);
+      document.getElementById('cls-sub').textContent = `${schoolName} • ${cls?.name || ''} • Teacher: ${cls?.teacher_name || ''}`;
+      document.getElementById('login-box').classList.add('hidden');
+      document.getElementById('cls-box').classList.remove('hidden');
+      document.getElementById('btn-logout').classList.remove('hidden');
+      document.getElementById('att-date').value = today();
+      renderAll();
+    }
+
+    function logout(btn) {
+      runButtonAction(btn, async () => {
+        sessionStorage.removeItem('cls_id');
+        location.reload();
+      });
+    }
+
+    function showTab(t) {
+      ['att', 'students', 'exams', 'fees', 'notices', 'assignments'].forEach(x => {
+        document.getElementById(`p-${x}`).classList.toggle('hidden', x !== t);
+        document.getElementById(`t-${x}`).className = x === t
+          ? 'tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white'
+          : 'tab px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300';
+      });
+    }
+
+    function renderAll() {
+      renderAtt(); renderStudents(); renderExamsDropdown(); renderClassFees(); renderNotices(); renderAssignments();
+      if (!document.getElementById('grade-rule-list').children.length) renderGradeRuleRows({A:75,B:65,C:50,D:40,E:0});
+    }
+
+    function renderAtt() {
+      const d = document.getElementById('att-date').value || today();
+      const sts = DB.students.filter(s => s.class_id === activeClassId);
+      document.getElementById('att-list').innerHTML = sts.map(s => {
+        const rec = DB.attendance.find(a => a.student_id === s.id && a.attendance_date === d);
+        const cur = rec?.status || 'Present';
+        return `<div class="p-3.5 bg-slate-950 flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <p class="font-bold text-sm text-white">${s.full_name} <span class="text-xs font-normal text-slate-400">(${s.adm_no})</span></p>
+            <p class="text-xs text-slate-400">Parent: ${s.guardian_name} • ID: ${s.guardian_id_no} • ${s.guardian_phone}</p>
+          </div>
+          <div class="flex gap-2">
+            ${['Present', 'Late', 'Absent'].map(st => `
+              <label class="cursor-pointer">
+                <input type="radio" name="a-${s.id}" value="${st}" ${cur === st ? 'checked' : ''} class="sr-only peer" />
+                <span class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-500">${st}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function saveAtt(btn) {
+      await runButtonAction(btn, async () => {
+        const d = document.getElementById('att-date').value || today();
+        const yr = Number(document.getElementById('cls-year').value || new Date(d).getFullYear());
+        const sts = DB.students.filter(s => s.class_id === activeClassId);
+        const records = sts.map(s => ({
+          student_id: s.id, class_id: activeClassId, academic_year: yr, attendance_date: d,
+          status: document.querySelector(`input[name="a-${s.id}"]:checked`)?.value || 'Present'
+        }));
+        const res = await fetch(apiUrl('/api/class/attendance'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records })
+        });
+        if (!res.ok) return toast('Failed to save attendance', true);
+        toast('Attendance saved!');
+        await initPublic();
+      });
+    }
+
+    async function addStudent(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const res = await fetch(apiUrl('/api/class/students'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            adm_no: document.getElementById('st-adm').value,
+            full_name: document.getElementById('st-name').value,
+            class_id: activeClassId,
+            guardian_name: document.getElementById('st-gname').value,
+            guardian_id_no: document.getElementById('st-gid').value,
+            guardian_phone: document.getElementById('st-gphone').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        e.target.reset();
+        toast('Student added!');
+        await initPublic();
+      });
+    }
+
+    function openEditStudentModal(id) {
+      const s = DB.students.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('ed-id').value = s.id;
+      document.getElementById('ed-adm').value = s.adm_no;
+      document.getElementById('ed-name').value = s.full_name;
+      document.getElementById('ed-gname').value = s.guardian_name;
+      document.getElementById('ed-gid').value = s.guardian_id_no;
+      document.getElementById('ed-gphone').value = s.guardian_phone;
+      document.getElementById('edit-stu-modal').classList.remove('hidden');
+    }
+
+    async function saveEditedStudent(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const id = document.getElementById('ed-id').value;
+        const res = await fetch(apiUrl(`/api/class/students/${id}`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            adm_no: document.getElementById('ed-adm').value,
+            full_name: document.getElementById('ed-name').value,
+            guardian_name: document.getElementById('ed-gname').value,
+            guardian_id_no: document.getElementById('ed-gid').value,
+            guardian_phone: document.getElementById('ed-gphone').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        document.getElementById('edit-stu-modal').classList.add('hidden');
+        toast('Student & parent details updated!');
+        await initPublic();
+      });
+    }
+
+    async function addCustomSubject(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const subject_name = document.getElementById('new-sub-name').value.trim();
+        const res = await fetch(apiUrl('/api/class/subjects'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject_name })
+        });
+        if (!res.ok) return toast('Failed to add subject', true);
+        e.target.reset();
+        toast(`Subject "${subject_name}" added to system!`);
+        await initPublic();
+      });
+    }
+
+    async function toggleSub(btn, studentId, sub) {
+      await runButtonAction(btn, async () => {
+        const stu = DB.students.find(s => s.id === studentId);
+        const cur = Array.isArray(stu.subjects) ? [...stu.subjects] : [];
+        const next = cur.includes(sub) ? cur.filter(x => x !== sub) : [...cur, sub];
+        const res = await fetch(apiUrl(`/api/class/students/${studentId}/subjects`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subjects: next })
+        });
+        if (!res.ok) return toast('Subject update failed', true);
+        await initPublic();
+      });
+    }
+
+    async function editSubject(oldName) {
+      const newName = prompt(`Edit subject name`, oldName)?.trim();
+      if (!newName || newName === oldName) return;
+      const res = await fetch(apiUrl('/api/class/subjects'), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_name: oldName, new_name: newName })
+      });
+      if (!res.ok) return toast('Failed to edit subject', true);
+      toast('Subject updated');
+      await initPublic();
+    }
+
+    async function removeSubject(name) {
+      if (!confirm(`Remove subject "${name}" from the system?`)) return;
+      const res = await fetch(apiUrl(`/api/class/subjects/${encodeURIComponent(name)}`), { method: 'DELETE' });
+      if (!res.ok) return toast('Failed to remove subject', true);
+      toast('Subject removed');
+      await initPublic();
+    }
+
+    function renderStudents() {
+      const allSubs = DB.settings?.custom_subjects || ['Mathematics', 'English', 'Kiswahili', 'Biology', 'Chemistry', 'Physics'];
+      const sts = DB.students.filter(s => s.class_id === activeClassId);
+      document.getElementById('students-list').innerHTML = sts.map(s => {
+        const subs = Array.isArray(s.subjects) ? s.subjects : [];
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex flex-wrap justify-between items-start gap-2">
+            <div>
+              <p class="font-bold text-sm text-white">${s.full_name} <span class="text-xs text-sky-300">(${s.adm_no})</span></p>
+              <p class="text-xs text-slate-300">Parent: <b>${s.guardian_name}</b> • ID: <span class="font-mono text-amber-300">${s.guardian_id_no}</span> • Phone: <span class="text-emerald-300">${s.guardian_phone}</span></p>
+            </div>
+            <button onclick="openEditStudentModal('${s.id}')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold">
+              Edit Details
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            ${allSubs.map(sub => {
+              const active = subs.includes(sub);
+              return `<span class="inline-flex items-center rounded-lg border ${active ? 'bg-sky-600/20 border-sky-500' : 'bg-slate-900 border-slate-800'}"><button onclick="toggleSub(this, '${s.id}', '${sub.replace(/'/g, "\\'")}')" class="px-2 py-1 text-[11px] disabled:opacity-60 ${active ? 'text-sky-300' : 'text-slate-500'}">${active ? '✓ ' : '+ '}${sub}</button><button type="button" onclick="editSubject('${sub.replace(/'/g, "\\'")}')" title="Edit subject" class="px-1 text-[11px] text-amber-300">Edit</button><button type="button" onclick="removeSubject('${sub.replace(/'/g, "\\'")}')" title="Remove subject" class="px-1 text-[11px] text-rose-400">x</button></span>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function addGradeRow(grade = '', minimum = 0) {
+      const list = document.getElementById('grade-rule-list');
+      const row = document.createElement('div');
+      row.className = 'grade-rule-row grid grid-cols-[70px_1fr_32px] gap-1 items-center';
+      row.innerHTML = `<input type="text" maxlength="8" value="${grade}" placeholder="Grade" class="grade-name px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white uppercase" /><input type="number" min="0" max="100" value="${minimum}" class="grade-minimum px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" /><button type="button" onclick="this.closest('.grade-rule-row').remove()" class="text-rose-400 text-sm" title="Delete grade">x</button>`;
+      list.appendChild(row);
+    }
+
+    function renderGradeRuleRows(rules) {
+      const list = document.getElementById('grade-rule-list');
+      list.innerHTML = '';
+      Object.entries(rules).sort((a,b) => Number(b[1]) - Number(a[1])).forEach(([grade, minimum]) => addGradeRow(grade, minimum));
+    }
+
+    async function saveExamSettings(btn) {
+      await runButtonAction(btn, async () => {
+        const examId = document.getElementById('ex-select').value;
+        if (!examId) return toast('Select an exam first', true);
+        const gradeRules = {};
+        document.querySelectorAll('.grade-rule-row').forEach(row => {
+          const grade = row.querySelector('.grade-name').value.trim().toUpperCase();
+          const minimum = Number(row.querySelector('.grade-minimum').value || 0);
+          if (grade) gradeRules[grade] = minimum;
+        });
+        const res = await fetch(apiUrl(`/api/class/exams/${examId}/settings`), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grade_rules: gradeRules, remarks: {} })
+        });
+        if (!res.ok) return toast('Failed to save grade rules', true);
+        toast('Grade rules saved');
+        await initPublic();
+      });
+    }
+
+    async function createExam(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const yr = Number(document.getElementById('cls-year').value || 2026);
+        const res = await fetch(apiUrl('/api/class/exams'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            class_id: activeClassId,
+            academic_year: yr,
+            exam_name: document.getElementById('ex-name').value,
+            term: Number(document.getElementById('ex-term').value),
+            exam_date: today()
+          })
+        });
+        if (!res.ok) return toast('Failed to create exam', true);
+        e.target.reset();
+        toast(`Exam created for Year ${yr}!`);
+        await initPublic();
+      });
+    }
+
+    function renderExamsDropdown() {
+      const yr = Number(document.getElementById('cls-year').value || 2026);
+      const exs = DB.exams.filter(e => e.class_id === activeClassId && Number(e.academic_year || 2026) === yr);
+      const sel = document.getElementById('ex-select');
+      const prev = sel.value;
+      sel.innerHTML = exs.length ? exs.map(e => `<option value="${e.id}">${e.exam_name} (Term ${e.term} • ${yr})</option>`).join('') : `<option value="">No exams for ${yr}</option>`;
+      if (prev && exs.some(e => e.id === prev)) sel.value = prev;
+      const exam = exs.find(e => e.id === sel.value);
+      if (exam) {
+        renderGradeRuleRows(exam.grade_rules && Object.keys(exam.grade_rules).length ? exam.grade_rules : {A:75,B:65,C:50,D:40,E:0});
+      }
+      const subjectOptions = [...new Set(DB.students.filter(s => s.class_id === activeClassId).flatMap(s => Array.isArray(s.subjects) ? s.subjects : []))];
+      const subjectFilter = document.getElementById('exam-subject-filter');
+      const previousSubject = subjectFilter?.value || 'ALL';
+      if (subjectFilter) {
+        subjectFilter.innerHTML = '<option value="ALL">All Subjects</option>' + subjectOptions.map(sub => `<option value="${sub}">${sub}</option>`).join('');
+        if ([...subjectFilter.options].some(option => option.value === previousSubject)) subjectFilter.value = previousSubject;
+      }
+      renderExamSheet();
+    }
+
+    function activeExamGradeSettings() {
+      const examId = document.getElementById('ex-select')?.value;
+      const exam = (DB.exams || []).find(e => e.id === examId);
+      return {
+        gradeRules: exam?.grade_rules || {A:75,B:65,C:50,D:40,E:0},
+        remarks: exam?.remarks || {90:'Excellent',75:'Good work',50:'Improving',0:'Needs support'}
+      };
+    }
+
+    function perfLevel(avg) {
+      const rules = activeExamGradeSettings().gradeRules;
+      const grades = Object.entries(rules)
+        .map(([grade, minimum]) => ({ grade, minimum: Number(minimum) }))
+        .sort((a, b) => b.minimum - a.minimum);
+      return (grades.find(entry => avg >= entry.minimum) || grades[grades.length - 1])?.grade || '-';
+    }
+
+    function renderExamSheet() {
+      const examId = document.getElementById('ex-select').value;
+      const box = document.getElementById('exam-sheet');
+      if (!examId) { box.innerHTML = '<p class="text-xs text-slate-500">Create an exam above to enter marks and per-subject teacher comments.</p>'; return; }
+      let sts = DB.students.filter(s => s.class_id === activeClassId);
+      const subjectFilter = document.getElementById('exam-subject-filter')?.value || 'ALL';
+      const studentSearch = (document.getElementById('exam-student-search')?.value || '').trim().toLowerCase();
+      sts = [...sts].sort((a,b) => (a.adm_no || '').localeCompare(b.adm_no || '', undefined, {numeric:true,sensitivity:'base'}));
+      if (studentSearch) sts = sts.filter(s => `${s.full_name} ${s.adm_no}`.toLowerCase().includes(studentSearch));
+      box.innerHTML = sts.map(s => {
+        const res = DB.examResults.find(r => r.exam_id === examId && r.student_id === s.id);
+        const marks = res?.marks || {};
+        const subComs = res?.subject_comments || {};
+        const subs = Array.isArray(s.subjects) ? s.subjects : [];
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <span class="font-bold text-sm text-white">${s.full_name} (${s.adm_no})</span>
+            <span id="esum-${s.id}" class="text-xs font-bold text-emerald-400">Total: ${res?.total_marks ?? 0} | Avg: ${res?.average_marks ?? 0}% (${res?.performance_level ?? '-'}) </span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${subs.map(sub => `<div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-sky-300">${sub}</label>
+                <input type="number" min="0" max="100" data-st="${s.id}" data-sub="${sub}" value="${marks[sub] ?? ''}" oninput="recalc('${s.id}')" placeholder="Marks %"
+                  class="m-inp w-24 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-xs text-right text-white" />
+              </div>
+              <input type="text" data-com-st="${s.id}" data-com-sub="${sub}" value="${subComs[sub] ?? ''}" placeholder="Teacher comment for ${sub}..."
+                class="sub-com-inp w-full px-2.5 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] text-slate-200" />
+              <button type="button" onclick="this.nextElementSibling.classList.toggle('hidden')" class="px-2 py-1 rounded-lg bg-rose-600/20 border border-rose-500/40 text-[11px] text-rose-300">Wrong Answers / Correction</button>
+              <textarea rows="3" data-correction-st="${s.id}" data-correction-sub="${sub}" value="" class="correction-inp hidden w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-800 text-[11px] text-slate-200" placeholder="Where the student went wrong, and the correct answer...">${(res?.subject_corrections || {})[sub] ?? ''}</textarea>
+            </div>`).join('')}
+          </div>
+          <input type="text" id="ecom-${s.id}" value="${res?.teacher_comment || ''}" placeholder="Overall Class Teacher Comment..." class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+        </div>`;
+      }).join('');
+    }
+
+    function recalc(studentId) {
+      const inps = [...document.querySelectorAll(`.m-inp[data-st="${studentId}"]`)];
+      let tot = 0, cnt = 0;
+      inps.forEach(i => { if (i.value !== '') { tot += Number(i.value); cnt++; } });
+      const avg = cnt ? +(tot / cnt).toFixed(1) : 0;
+      document.getElementById(`esum-${studentId}`).textContent = `Total: ${tot} | Avg: ${avg}% (${cnt ? perfLevel(avg) : '-'}) | ${cnt ? perfLevel(avg) : '-'}`;
+    }
+
+    async function saveExamResults(btn) {
+      await runButtonAction(btn, async () => {
+        const examId = document.getElementById('ex-select').value;
+        if (!examId) return;
+        const sts = DB.students.filter(s => s.class_id === activeClassId);
+        const results = sts.map(s => {
+          const inps = [...document.querySelectorAll(`.m-inp[data-st="${s.id}"]`)];
+          const comInps = [...document.querySelectorAll(`.sub-com-inp[data-com-st="${s.id}"]`)];
+          const marks = {};
+          const subject_comments = {};
+          const subject_corrections = {};
+          let tot = 0, cnt = 0;
+          inps.forEach(i => { if (i.value !== '') { marks[i.dataset.sub] = Number(i.value); tot += Number(i.value); cnt++; } });
+          comInps.forEach(c => { if (c.value.trim()) subject_comments[c.dataset.comSub] = c.value.trim(); });
+          document.querySelectorAll(`.correction-inp[data-correction-st="${s.id}"]`).forEach(c => { if (c.value.trim()) subject_corrections[c.dataset.correctionSub] = c.value.trim(); });
+          const avg = cnt ? +(tot / cnt).toFixed(1) : 0;
+          return {
+            exam_id: examId, student_id: s.id, marks, subject_comments, subject_corrections, total_marks: tot, average_marks: avg,
+            performance_level: cnt ? perfLevel(avg) : 'BE',
+            teacher_comment: document.getElementById(`ecom-${s.id}`).value.trim()
+          };
+        });
+        const ranked = [...results].sort((a, b) => b.total_marks - a.total_marks);
+        ranked.forEach((r, index) => r.position = index + 1);
+        const res = await fetch(apiUrl('/api/class/exam-results'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ results })
+        });
+        if (!res.ok) return toast('Failed to save results', true);
+        toast('Exam marks & per-subject comments saved!');
+        await initPublic();
+      });
+    }
+
+    async function createAssignment(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const selected = [...document.getElementById('as-students').selectedOptions].map(o => o.value);
+        const questions = [...document.querySelectorAll('.as-question-input')].map(input => input.value.trim()).filter(Boolean);
+        if (!questions.length) return toast('Enter at least one question', true);
+        const res = await fetch(apiUrl('/api/class/assignments'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            class_id: activeClassId,
+            subject: document.getElementById('as-subject').value,
+            title: document.getElementById('as-title').value,
+            instructions: document.getElementById('as-instructions').value,
+            questions,
+            student_ids: selected,
+            duration_minutes: Number(document.getElementById('as-duration').value || 0),
+            opens_at: document.getElementById('as-opens').value ? new Date(document.getElementById('as-opens').value).toISOString() : null,
+            due_at: document.getElementById('as-due').value ? new Date(document.getElementById('as-due').value).toISOString() : null,
+            created_by: DB.classes.find(c => c.id === activeClassId)?.teacher_name || 'Class Teacher'
+          })
+        });
+        if (!res.ok) return toast('Failed to create assignment', true);
+        e.target.reset();
+        document.getElementById('as-question-list').innerHTML = '';
+        addAssignmentQuestion();
+        toast('Assignment sent to selected students and guardian portals');
+        await initPublic();
+      });
+    }
+
+    function addAssignmentQuestion(value = '') {
+      const list = document.getElementById('as-question-list');
+      const number = list.children.length + 1;
+      const row = document.createElement('div');
+      row.className = 'flex items-start gap-2';
+      row.innerHTML = `<span class="mt-2 w-6 text-xs text-sky-300 font-bold">${number}.</span><textarea rows="2" class="as-question-input flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" placeholder="Enter question ${number}">${value.replace(/<[^>]*>/g, '')}</textarea>`;
+      list.appendChild(row);
+    }
+
+    function renderAssignments() {
+      if (!document.getElementById('as-question-list').children.length) addAssignmentQuestion();
+      const sts = DB.students.filter(s => s.class_id === activeClassId);
+      const subs = DB.settings?.custom_subjects || ['Mathematics', 'English', 'Kiswahili'];
+      document.getElementById('as-subject').innerHTML = subs.map(s => `<option>${s}</option>`).join('');
+      document.getElementById('as-students').innerHTML = sts.map(s => `<option value="${s.id}">${s.adm_no} — ${s.full_name}</option>`).join('');
+      const list = (DB.assignments || []).filter(a => a.class_id === activeClassId);
+      document.getElementById('assignment-list').innerHTML = list.length ? list.map(a => {
+        const targets = Array.isArray(a.student_ids) && a.student_ids.length ? a.student_ids : sts.map(s => s.id);
+        const targetSts = sts.filter(s => targets.includes(s.id));
+        const rows = targetSts.map(s => {
+          const ans = (DB.assignmentAnswers || []).find(x => x.assignment_id === a.id && x.student_id === s.id);
+          return `<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center border-t border-slate-800 py-2 text-xs">
+            <span class="text-white font-semibold">${s.full_name}</span>
+            <span class="text-slate-400">Opened: ${ans?.opened_at ? String(ans.opened_at).replace('T', ' ').slice(0,16) : '-'}</span>
+            <span class="${ans?.submitted_at ? 'text-emerald-400' : 'text-amber-400'}">Submitted: ${ans?.submitted_at ? String(ans.submitted_at).replace('T', ' ').slice(0,16) : '-'}</span>
+            <span class="text-sky-300">${ans?.marks !== undefined && ans?.marks !== null ? `Marks: ${ans.marks}` : 'Not marked'}</span>
+            <button onclick="gradeAssignment('${a.id}', '${s.id}', '${s.full_name.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300">Mark / Feedback</button>
+          </div>`;
+        }).join('');
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap justify-between gap-2"><div><p class="font-bold text-sm text-white">${a.title}</p><p class="text-xs text-sky-300">${a.subject}</p></div><p class="text-[11px] text-slate-400">Due: ${a.due_at ? String(a.due_at).replace('T', ' ').slice(0,16) : 'Not set'} • ${a.duration_minutes || 0} min</p></div>
+          ${rows || '<p class="text-xs text-slate-500 mt-2">No assigned students.</p>'}
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500">No assignments created.</p>';
+    }
+
+    function printStudentPaymentHistory(studentId, year) {
+      const stu = DB.students.find(s => s.id === studentId);
+      const payments = (DB.payments || []).filter(p => p.student_id === studentId && (!year || Number(p.academic_year) === Number(year)) && Number(p.reversed || 0) !== 1);
+      let body = `<p>${stu?.full_name || ''} (${stu?.adm_no || ''})</p><table><thead><tr><th>Date / Time</th><th>Year</th><th>Term</th><th>Reason</th><th>Amount</th><th>Reference</th></tr></thead><tbody>`;
+      payments.forEach(p => { body += `<tr><td>${String(p.created_at || p.payment_date || '').replace('T',' ').slice(0,19)}</td><td>${p.academic_year}</td><td>${p.term}</td><td>${p.category === 'Other' ? (p.other_reason || 'Other') : p.category}</td><td>KES ${Number(p.amount).toLocaleString()}</td><td>${p.reference_code || '-'}</td></tr>`; });
+      body += '</tbody></table>';
+      openExamPrint(`Payment Receipts - ${stu?.adm_no || 'Student'}`, body);
+    }
+
+    function openExamPrint(title, body) {
+      const win = window.open('', '_blank');
+      win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #777;padding:6px;text-align:left}h1{font-size:20px}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>${title}</h1>${body}</body></html>`);
+      win.document.close();
+    }
+
+    function printExamSummary() {
+      const examId = document.getElementById('ex-select').value;
+      if (!examId) return toast('Select an exam', true);
+      const exam = DB.exams.find(e => e.id === examId);
+      const rows = DB.examResults.filter(r => r.exam_id === examId).sort((a,b) => (b.total_marks || 0) - (a.total_marks || 0));
+      const overall = rows.length ? rows.reduce((sum,r) => sum + Number(r.average_marks || 0),0) / rows.length : 0;
+      let body = `<p><b>Class Mean:</b> ${overall.toFixed(1)}%</p><table><thead><tr><th>Position</th><th>Admission</th><th>Student</th><th>Total</th><th>Average</th><th>Grade</th><th>Remark</th></tr></thead><tbody>`;
+      rows.forEach((r, i) => {
+        const stu = DB.students.find(s => s.id === r.student_id);
+        body += `<tr><td>${i + 1}</td><td>${stu?.adm_no || ''}</td><td>${stu?.full_name || ''}</td><td>${r.total_marks}</td><td>${r.average_marks}%</td><td>${r.performance_level}</td><td>${r.teacher_comment || '-'}</td></tr>`;
+      });
+      body += '</tbody></table>';
+      openExamPrint(`${exam?.exam_name || 'Exam'} — Exam Summary`, body);
+    }
+
+    function printSubjectPerformance() {
+      const examId = document.getElementById('ex-select').value;
+      if (!examId) return toast('Select an exam', true);
+      const rows = DB.examResults.filter(r => r.exam_id === examId);
+      const subjects = [...new Set(rows.flatMap(r => Object.keys(r.marks || {})))];
+      const ranked = subjects.map(sub => {
+        const vals = rows.map(r => Number(r.marks?.[sub])).filter(v => !Number.isNaN(v));
+        return { sub, average: vals.length ? vals.reduce((a,b) => a+b,0) / vals.length : 0 };
+      }).sort((a,b) => b.average - a.average);
+      let body = '<table><thead><tr><th>Subject Rank</th><th>Subject</th><th>Class Mean</th></tr></thead><tbody>';
+      ranked.forEach((r,i) => body += `<tr><td>${i+1}</td><td>${r.sub}</td><td>${r.average.toFixed(1)}%</td></tr>`);
+      body += '</tbody></table><h2>Student Ranking Per Subject</h2>';
+      for (const subject of ranked) {
+        const sorted = rows.map(r => ({ r, value: Number(r.marks?.[subject.sub]) })).filter(x => !Number.isNaN(x.value)).sort((a,b) => b.value-a.value);
+        body += `<h3>${subject.sub}</h3><table><thead><tr><th>Rank</th><th>Student</th><th>Marks</th></tr></thead><tbody>`;
+        sorted.forEach((x,i) => { const stu=DB.students.find(s=>s.id===x.r.student_id); body += `<tr><td>${i+1}</td><td>${stu?.full_name || ''}</td><td>${x.value}%</td></tr>`; });
+        body += '</tbody></table>';
+      }
+      openExamPrint('Subject Performance Ranking', body);
+    }
+
+    function printPoorestPerformance() {
+      const examId = document.getElementById('ex-select').value;
+      if (!examId) return toast('Select an exam', true);
+      const rows = DB.examResults.filter(r => r.exam_id === examId);
+      const subjects = [...new Set(rows.flatMap(r => Object.keys(r.marks || {})))];
+      let body = '<table><thead><tr><th>Subject</th><th>Student</th><th>Marks</th></tr></thead><tbody>';
+      for (const sub of subjects) {
+        const sorted = rows.map(r => ({ r, value: Number(r.marks?.[sub]) })).filter(x => !Number.isNaN(x.value)).sort((a,b) => a.value-b.value);
+        sorted.slice(0,5).forEach(x => { const stu=DB.students.find(s=>s.id===x.r.student_id); body += `<tr><td>${sub}</td><td>${stu?.full_name || ''}</td><td>${x.value}%</td></tr>`; });
+      }
+      body += '</tbody></table>';
+      openExamPrint('Poorest Performance Students', body);
+    }
+
+    function closeAssignmentMarking() {
+      document.getElementById('mark-assignment-modal').classList.add('hidden');
+    }
+
+    function gradeAssignment(assignmentId, studentId, name) {
+      const assignment = (DB.assignments || []).find(a => a.id === assignmentId);
+      const ans = (DB.assignmentAnswers || []).find(x => x.assignment_id === assignmentId && x.student_id === studentId);
+      if (!ans?.submitted_at) return toast('Student has not submitted answers yet', true);
+      const questions = Array.isArray(assignment?.questions) ? assignment.questions : [];
+      const answers = ans.answers || {};
+      const marking = ans.question_marking || {};
+      document.getElementById('mark-assignment-id').value = assignmentId;
+      document.getElementById('mark-student-id').value = studentId;
+      document.getElementById('mark-assignment-title').textContent = `Mark ${name} - ${assignment?.title || 'Assignment'}`;
+      document.getElementById('mark-overall').value = ans.marks ?? '';
+      document.getElementById('mark-feedback').value = ans.feedback || '';
+      document.getElementById('mark-question-list').innerHTML = questions.map((question, index) => {
+        const item = marking[index] || {};
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-sky-300">${index + 1}. ${question}</p><label class="text-xs text-slate-300 whitespace-nowrap"><input type="checkbox" class="mark-tick mr-1" data-index="${index}" ${item.correct ? 'checked' : ''} /> Correct</label></div>
+          <p class="text-xs text-slate-300"><b>Student answer:</b> ${answers[index] || '-'}</p>
+          <label class="block text-xs text-slate-400">Teacher correction / comment<textarea rows="2" class="mark-correction mt-1 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" data-index="${index}">${item.correction || ''}</textarea></label>
+        </div>`;
+      }).join('');
+      document.getElementById('mark-assignment-modal').classList.remove('hidden');
+    }
+
+    async function saveAssignmentMarking() {
+      const assignmentId = document.getElementById('mark-assignment-id').value;
+      const studentId = document.getElementById('mark-student-id').value;
+      const question_marking = {};
+      document.querySelectorAll('.mark-tick').forEach(tick => {
+        const index = tick.dataset.index;
+        const correction = document.querySelector(`.mark-correction[data-index="${index}"]`)?.value || '';
+        question_marking[index] = { correct: tick.checked, correction: correction.trim() };
+      });
+      const res = await fetch(apiUrl(`/api/assignments/${assignmentId}/grade`), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_id: studentId,
+          marks: Number(document.getElementById('mark-overall').value || 0),
+          feedback: document.getElementById('mark-feedback').value,
+          question_marking
+        })
+      });
+      if (!res.ok) return toast('Failed to save marking', true);
+      closeAssignmentMarking();
+      toast('Per-question marking and feedback sent to the student');
+      await initPublic();
+    }
+
+    function printClassFeeReport() {
+      const yr = Number(document.getElementById('cls-year').value || 2026);
+      const studentId = document.getElementById('cls-fee-student')?.value || 'ALL';
+      const term = document.getElementById('cls-fee-term')?.value || 'ALL';
+      const cls = DB.classes.find(c => c.id === activeClassId);
+      let students = DB.students.filter(s => s.class_id === activeClassId);
+      if (studentId !== 'ALL') students = students.filter(s => s.id === studentId);
+      let body = `<p>Class: ${cls?.name || '-'} • Year: ${yr} • ${term === 'ALL' ? 'All Terms' : `Term ${term}`}</p><table><thead><tr><th>Admission</th><th>Student</th><th>Term Paid</th><th>Term / Annual Balance</th></tr></thead><tbody>`;
+      const rates = DB.settings?.term_fees || {};
+      students.forEach(s => {
+        const excl = s.excluded_categories || {};
+        const termBill = Object.entries(rates).reduce((sum,[cat,amt]) => excl[cat] ? sum : sum + Number(amt || 0),0);
+        const payments = (DB.payments || []).filter(p => p.student_id === s.id && Number(p.academic_year || 2026) === yr && Number(p.reversed || 0) !== 1);
+        let paid = payments.reduce((sum,p) => sum + Number(p.amount || 0),0);
+        let expected = termBill * 3;
+        if (term !== 'ALL') {
+          const termNumber = Number(term);
+          paid = payments.filter(p => Number(p.term) === termNumber).reduce((sum,p) => sum + Number(p.amount || 0),0);
+          expected = termBill;
+        }
+        body += `<tr><td>${s.adm_no}</td><td>${s.full_name}</td><td>KES ${paid.toLocaleString()}</td><td>KES ${Math.max(0,expected-paid).toLocaleString()}</td></tr>`;
+      });
+      body += '</tbody></table>';
+      openExamPrint(`Fee Report - ${cls?.name || 'Class'}`, body);
+    }
+
+    function renderClassFees() {
+      const yr = Number(document.getElementById('cls-year').value || 2026);
+      const rates = DB.settings?.term_fees || {};
+      const sts = DB.students.filter(s => s.class_id === activeClassId);
+      const studentSelector = document.getElementById('cls-fee-student');
+      if (studentSelector) {
+        const previous = studentSelector.value || 'ALL';
+        studentSelector.innerHTML = '<option value="ALL">Whole Class</option>' + sts.map(s => `<option value="${s.id}">${s.adm_no} - ${s.full_name}</option>`).join('');
+        if ([...studentSelector.options].some(option => option.value === previous)) studentSelector.value = previous;
+      }
+      const selectedStudent = document.getElementById('cls-fee-student')?.value || 'ALL';
+      const selectedTerm = document.getElementById('cls-fee-term')?.value || 'ALL';
+      ['1','2','3'].forEach(termNumber => {
+        const head = document.getElementById(`cls-fee-head-term${termNumber}`);
+        if (head) head.style.display = selectedTerm === 'ALL' || selectedTerm === termNumber ? '' : 'none';
+      });
+      const sortMode = document.getElementById('cls-fee-sort')?.value || 'adm';
+      if (selectedStudent !== 'ALL') sts = sts.filter(s => s.id === selectedStudent);
+      if (sortMode === 'name') sts = [...sts].sort((a,b) => (a.full_name || '').localeCompare(b.full_name || ''));
+      else if (sortMode === 'balance-desc' || sortMode === 'balance-asc') {
+        const balanceFor = s => {
+          const excl = s.excluded_categories || {};
+          const termBill = Object.entries(rates).reduce((sum,[k,v]) => excl[k] ? sum : sum + Number(v || 0),0);
+          const sp = (DB.payments || []).filter(p => p.student_id === s.id && Number(p.academic_year || 2026) === yr && Number(p.reversed || 0) !== 1);
+          if (selectedTerm === 'ALL') {
+            const paid = sp.reduce((sum,p) => sum + Number(p.amount || 0),0);
+            return Math.max(0,(termBill*3)-paid);
+          }
+          const paid = sp.filter(p => Number(p.term) === Number(selectedTerm)).reduce((sum,p) => sum + Number(p.amount || 0),0);
+          return Math.max(0,termBill-paid);
+        };
+        sts = [...sts].sort((a,b) => sortMode === 'balance-desc' ? balanceFor(b)-balanceFor(a) : balanceFor(a)-balanceFor(b));
+      } else {
+        sts = [...sts].sort((a,b) => (a.adm_no || '').localeCompare(b.adm_no || '', undefined, {numeric:true,sensitivity:'base'}));
+      }
+      document.getElementById('cls-fee-rows').innerHTML = sts.length ? sts.map(s => {
+        const excl = s.excluded_categories || {};
+        const termBill = Object.entries(rates).reduce((sum, [k, v]) => excl[k] ? sum : sum + Number(v || 0), 0);
+        const sp = DB.payments.filter(p => p.student_id === s.id && Number(p.academic_year || 2026) === yr && Number(p.reversed || 0) !== 1);
+        const t1 = sp.filter(p => Number(p.term) === 1).reduce((a, b) => a + Number(b.amount || 0), 0);
+        const t2 = sp.filter(p => Number(p.term) === 2).reduce((a, b) => a + Number(b.amount || 0), 0);
+        const t3 = sp.filter(p => Number(p.term) === 3).reduce((a, b) => a + Number(b.amount || 0), 0);
+        const bal = Math.max(0, (termBill * 3) - (t1 + t2 + t3));
+        const displayedT1 = selectedTerm === 'ALL' || selectedTerm === '1' ? t1 : null;
+        const displayedT2 = selectedTerm === 'ALL' || selectedTerm === '2' ? t2 : null;
+        const displayedT3 = selectedTerm === 'ALL' || selectedTerm === '3' ? t3 : null;
+        const displayedBalance = selectedTerm === 'ALL' ? bal : Math.max(0, termBill - (selectedTerm === '1' ? t1 : selectedTerm === '2' ? t2 : t3));
+        return `<tr>
+          <td class="p-3 font-semibold text-white">${s.full_name} (${s.adm_no})</td>
+          <td class="p-3 text-slate-300">${s.guardian_name} • ID: ${s.guardian_id_no} • ${s.guardian_phone}</td>
+          ${selectedTerm === 'ALL' ? `<td class="p-3 text-right text-emerald-300">${t1.toLocaleString()}</td><td class="p-3 text-right text-emerald-300">${t2.toLocaleString()}</td><td class="p-3 text-right text-emerald-300">${t3.toLocaleString()}</td>` : `<td colspan="3" class="p-3 text-right text-emerald-300">Term ${selectedTerm}: ${displayedT1 ?? displayedT2 ?? displayedT3 ?? 0} paid</td>`}
+          <td class="p-3 text-right font-bold ${displayedBalance > 0 ? 'text-amber-400' : 'text-emerald-400'}">KES ${displayedBalance.toLocaleString()}</td>
+          <td class="p-3"><button type="button" onclick="printStudentPaymentHistory('${s.id}',${yr})" class="px-2 py-1 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs">Download Receipts</button></td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="6" class="p-4 text-center text-slate-500">No students in this grade/class.</td></tr>`;
+    }
+
+    async function sendClassNotice(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const res = await fetch(apiUrl('/api/announcements'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('cn-title').value,
+            message: document.getElementById('cn-msg').value,
+            target_scope: 'CLASS',
+            target_class_id: activeClassId,
+            sender_role: 'Class Teacher'
+          })
+        });
+        if (!res.ok) return toast('Failed to send notice', true);
+        e.target.reset();
+        toast('Class announcement sent!');
+        await initPublic();
+      });
+    }
+
+    function renderNotices() {
+      const list = DB.announcements.filter(a => a.target_scope === 'CLASS' && a.target_class_id === activeClassId);
+      document.getElementById('cn-list').innerHTML = list.length ? list.map(a => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <p class="font-bold text-sm text-white">${a.title}</p>
+          <p class="text-xs text-slate-300 mt-1">${a.message}</p>
+        </div>
+      `).join('') : '<p class="text-xs text-slate-500">No class announcements yet.</p>';
+    }
+
+    initPublic();
+  </script>
+</body>
+</html>

@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guardian Portal — StackCrafts Studio School System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <nav class="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="font-bold text-white text-sm sm:text-lg">Guardian / Student Portal</h1>
+        <p id="g-school-sub" class="text-xs text-purple-400">StackCrafts Studio School System • Total Fees, Exams & Attendance</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+        <button id="btn-logout" onclick="logout(this)" class="hidden px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/40 disabled:opacity-60 text-rose-300">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 flex-1">
+    <section id="auth-box" class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl mx-auto mt-4">
+      <div id="forgot-password-box" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
+        <span class="text-xs font-bold uppercase text-purple-400">Forgot Password / Password Reset</span>
+        <h2 class="text-lg sm:text-xl font-bold text-white mt-1 mb-1">Verify Details & Create Student Password</h2>
+        <p class="text-xs text-slate-400 mb-4">Enter Parent ID, Parent Phone, Student Admission No, and Student Name. Parents with multiple children can verify each student separately.</p>
+        <form onsubmit="verifyAndCreate(event)" class="space-y-3">
+          <input id="v-gid" type="text" required placeholder="Parent National ID No (e.g. 24891045)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="v-gphone" type="text" required placeholder="Parent Phone (e.g. +254712345678)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="v-adm" type="text" required placeholder="Student Admission No (e.g. EHS/2026/001)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="v-name" type="text" required placeholder="One name or partial student name (e.g. Brian)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="v-pass" type="password" required placeholder="Create Password" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="v-pass-confirm" type="password" required placeholder="Confirm Password" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white font-semibold text-xs">
+            Verify & Create Account Password
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
+        <span class="text-xs font-bold uppercase text-emerald-400">Registered Account Sign In</span>
+        <h2 class="text-lg sm:text-xl font-bold text-white mt-1 mb-1">Login with Admission No & Password</h2>
+        <p class="text-xs text-slate-400 mb-4">Already created a password? Sign in directly with the student's Admission Number.</p>
+        <form onsubmit="loginGuardian(event)" class="space-y-3">
+          <input id="l-adm" type="text" required placeholder="Student Admission No (e.g. EHS/2026/001)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <input id="l-pass" type="password" required placeholder="Account Password" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-semibold text-xs">
+            View Student Account
+          </button>
+          <button type="button" onclick="toggleForgotPassword()" class="w-full text-xs text-purple-300 hover:text-purple-200">Forgot Password</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="portal-box" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 id="stu-title" class="text-lg sm:text-xl font-bold text-white">Student Name</h2>
+          <p id="stu-sub" class="text-xs text-slate-400 mt-1"></p>
+        </div>
+        <div class="flex items-center gap-2 text-xs self-start sm:self-auto">
+          <span class="text-slate-400">Academic Year:</span>
+          <select id="stu-year" onchange="renderStudentPortal()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-purple-300 font-bold"></select>
+        </div>
+      </div>
+
+      <div id="stu-fee-kpis" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Recorded Payments</h3>
+            <div id="stu-payment-history" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Announcements & Itemized Fee Reminders</h3>
+            <div id="stu-notices" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Assignments</h3>
+            <div id="stu-assignments" class="space-y-3"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-2">School Attendance (Selected Year)</h3>
+            <div id="stu-att-list" class="max-h-72 overflow-y-auto divide-y divide-slate-800 border border-slate-800 rounded-xl text-xs"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Non-Fee School Bill Status</h3>
+            <div id="stu-other-bill-status" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">3-Term Fee Statement & Total Child Payable Breakdown</h3>
+            <div id="stu-fees" class="space-y-4"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-white text-sm mb-3">Exam Results & Per-Subject Teacher Comments</h3>
+            <div id="stu-exams" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800 bg-slate-900/70 py-4 px-4 text-center text-xs text-slate-400">
+    <a href="https://stackcrafts.com" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300">Powered by StackCrafts Studio</a>
+  </footer>
+
+  <script>
+    const API_BASE = 'http://localhost:3000';
+    const apiUrl = p => `${API_BASE}${p}`;
+
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      try {
+        const response = await nativeFetch(input, init);
+        if ((init.method || 'GET').toUpperCase() !== 'GET') {
+          if (response.ok) toast('Update successful');
+          else {
+            let message = `Update failed (HTTP ${response.status})`;
+            try { const body = await response.clone().json(); if (body.error) message = body.error; } catch {}
+            toast(message, true);
+          }
+        }
+        return response;
+      } catch (error) {
+        toast(`Network error: could not reach the backend at ${API_BASE}`, true);
+        throw error;
+      }
+    };
+
+    async function runButtonAction(btn, fn) {
+      if (!btn || btn.dataset.busy === '1') return await fn();
+      const orig = btn.innerHTML;
+      btn.dataset.busy = '1';
+      btn.disabled = true;
+      btn.innerHTML = 'Processing...';
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        btn.dataset.busy = '0';
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function runFormAction(e, fn) {
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
+      await runButtonAction(btn, fn);
+    }
+
+    let DB = null;
+    let activeAdm = sessionStorage.getItem('g_adm') || '';
+
+    function toast(msg, err = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border ${
+        err ? 'bg-rose-950 border-rose-500 text-rose-200' : 'bg-emerald-950 border-emerald-500 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    async function verifyAndCreate(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const password = document.getElementById('v-pass').value;
+        const confirmPassword = document.getElementById('v-pass-confirm').value;
+        if (password !== confirmPassword) return toast('Passwords do not match', true);
+        const adm = document.getElementById('v-adm').value.trim().toUpperCase();
+        const res = await fetch(apiUrl('/api/guardian/verify-and-register'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guardian_id_no: document.getElementById('v-gid').value,
+            guardian_phone: document.getElementById('v-gphone').value,
+            adm_no: adm,
+            full_name: document.getElementById('v-name').value,
+            new_password: password,
+            confirm_password: confirmPassword
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        activeAdm = adm;
+        sessionStorage.setItem('g_adm', adm);
+        toast('Account password created! Opening student portal...');
+        await openStudentPortal();
+      });
+    }
+
+    function toggleForgotPassword() {
+      document.getElementById('forgot-password-box').classList.toggle('hidden');
+      document.getElementById('forgot-password-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function loginGuardian(e) {
+      e.preventDefault();
+      await runFormAction(e, async () => {
+        const adm = document.getElementById('l-adm').value.trim().toUpperCase();
+        const res = await fetch(apiUrl('/api/guardian/login'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adm_no: adm, password: document.getElementById('l-pass').value })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error, true);
+        activeAdm = adm;
+        sessionStorage.setItem('g_adm', adm);
+        await openStudentPortal();
+      });
+    }
+
+    function logout(btn) {
+      runButtonAction(btn, async () => {
+        sessionStorage.removeItem('g_adm');
+        location.reload();
+      });
+    }
+
+    async function openStudentPortal() {
+      const res = await fetch(apiUrl('/api/state'));
+      DB = await res.json();
+
+      const schoolName = DB.settings?.school_name || 'StackCrafts Studio School System';
+      document.title = `Guardian Portal — ${schoolName}`;
+      document.getElementById('g-school-sub').textContent = `${schoolName} • Total Fees, Exams & Attendance`;
+
+      const years = DB.settings?.available_years || [2026];
+      const curYr = DB.settings?.current_year || years[years.length - 1];
+      const yrSel = document.getElementById('stu-year');
+      const prevYr = yrSel.value;
+      yrSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      yrSel.value = prevYr && years.includes(Number(prevYr)) ? prevYr : String(curYr);
+
+      document.getElementById('auth-box').classList.add('hidden');
+      document.getElementById('portal-box').classList.remove('hidden');
+      document.getElementById('btn-logout').classList.remove('hidden');
+      renderStudentPortal();
+    }
+
+    function renderStudentPortal() {
+      const stu = DB.students.find(s => s.adm_no.toUpperCase() === activeAdm.toUpperCase());
+      if (!stu) return;
+      const yr = Number(document.getElementById('stu-year').value || 2026);
+      const cls = DB.classes.find(c => c.id === stu.class_id);
+
+      document.getElementById('stu-title').textContent = `${stu.full_name} (${stu.adm_no})`;
+      document.getElementById('stu-sub').textContent = `Current Grade/Class: ${cls?.name || '-'} • Parent: ${stu.guardian_name} (ID: ${stu.guardian_id_no} • ${stu.guardian_phone}) • Registered: ${stu.enrolled_date}`;
+
+      const rates = DB.settings?.term_fees || {};
+      const excl = stu.excluded_categories || {};
+      const pays = DB.payments.filter(p => p.student_id === stu.id && Number(p.academic_year || 2026) === yr && Number(p.reversed || 0) !== 1);
+      const termExpected = Object.entries(rates).reduce((s, [k, v]) => excl[k] ? s : s + Number(v || 0), 0);
+      const annualExpected = termExpected * 3;
+      const annualPaid = pays.reduce((s, p) => s + Number(p.amount), 0);
+      const annualBalance = Math.max(0, annualExpected - annualPaid);
+
+      document.getElementById('stu-fee-kpis').innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Total Amount Child Should Pay (${yr})</p>
+          <p class="text-xl font-bold text-white mt-1">KES ${annualExpected.toLocaleString()}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">KES ${termExpected.toLocaleString()} per term × 3 terms</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Total Amount Paid (${yr})</p>
+          <p class="text-xl font-bold text-emerald-400 mt-1">KES ${annualPaid.toLocaleString()}</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Remaining Annual Balance (${yr})</p>
+          <p class="text-xl font-bold ${annualBalance > 0 ? 'text-amber-400' : 'text-emerald-400'} mt-1">KES ${annualBalance.toLocaleString()}</p>
+        </div>
+      `;
+
+      const allPayments = DB.payments.filter(p => p.student_id === stu.id).sort((a,b) => String(b.created_at || b.payment_date || '').localeCompare(String(a.created_at || a.payment_date || '')));
+      document.getElementById('stu-payment-history').innerHTML = allPayments.length ? allPayments.map(p => {
+        const reason = p.category === 'Other' ? (p.other_reason || 'Other') : p.category;
+        const reversed = Number(p.reversed || 0) === 1;
+        return `<div class="bg-slate-950 border ${reversed ? 'border-rose-700/50' : 'border-slate-800'} rounded-lg p-2 text-xs"><p class="text-white font-semibold">${reason} - KES ${Number(p.amount).toLocaleString()}</p><p class="text-slate-400">Year ${p.academic_year} / Term ${p.term} • ${p.payment_date || '-'} • ${String(p.created_at || '').replace('T',' ').slice(0,16)}</p><p class="text-slate-500">Reference: ${p.reference_code || '-'}</p>${reversed ? `<p class="text-rose-300">Reversed: ${p.reversal_reason || '-'}</p>` : `<button type="button" onclick="printGuardianPaymentReceipt('${p.id}')" class="mt-1 text-sky-300">Download Receipt</button>`}</div>`;
+      }).join('') : '<p class="text-xs text-slate-500">No payments recorded.</p>';
+
+      const notices = DB.announcements.filter(a =>
+        a.target_scope === 'ALL' ||
+        (a.target_scope === 'CLASS' && a.target_class_id === stu.class_id) ||
+        (a.target_scope === 'STUDENT' && a.target_student_id === stu.id)
+      );
+      document.getElementById('stu-notices').innerHTML = notices.length ? notices.map(n => `
+        <div class="p-3 rounded-xl border ${n.is_fee_reminder ? 'bg-amber-950/30 border-amber-500/40' : 'bg-slate-950 border-slate-800'}">
+          <p class="text-xs font-bold ${n.is_fee_reminder ? 'text-amber-300' : 'text-white'}">${n.title}</p>
+          <p class="text-xs text-slate-300 mt-1 leading-relaxed">${n.message}</p>
+        </div>
+      `).join('') : '<p class="text-xs text-slate-500">No announcements or reminders.</p>';
+
+      const atts = DB.attendance.filter(a => a.student_id === stu.id && Number(a.academic_year || new Date(a.attendance_date).getFullYear()) === yr);
+      document.getElementById('stu-att-list').innerHTML = atts.length ? atts.map(a => `
+        <div class="px-3 py-2 flex justify-between bg-slate-950">
+          <span class="text-slate-300">${a.attendance_date}</span>
+          <span class="font-bold ${a.status === 'Present' ? 'text-emerald-400' : a.status === 'Late' ? 'text-amber-400' : 'text-rose-400'}">${a.status}</span>
+        </div>
+      `).join('') : `<p class="p-3 text-slate-500">No attendance days recorded for ${yr}.</p>`;
+
+      const otherBills = (DB.otherPayments || []).filter(p => p.student_id === stu.id);
+      document.getElementById('stu-other-bill-status').innerHTML = otherBills.length ? otherBills.map(p => {
+        const cleared = Number(p.balance || 0) <= 0;
+        return `<div class="bg-slate-950 border ${cleared ? 'border-emerald-700/50' : 'border-amber-700/50'} rounded-xl p-3 text-xs"><p class="font-semibold text-white">Year ${p.academic_year || Number(p.recorded_date?.slice(0,4) || yr)} - ${p.category}: ${p.reason}</p><p class="mt-1 ${cleared ? 'text-emerald-400' : 'text-amber-400'}">${cleared ? 'Cleared - no outstanding bill' : `Not cleared - bill balance: KES ${Number(p.balance).toLocaleString()}`}</p></div>`;
+      }).join('') : '<p class="text-xs text-emerald-400">No other school bill.</p>';
+
+      document.getElementById('stu-fees').innerHTML = [1, 2, 3].map(term => {
+        const tp = pays.filter(p => Number(p.term) === term && Number(p.reversed || 0) !== 1);
+        const paidSum = tp.reduce((s, p) => s + Number(p.amount), 0);
+        const termBal = Math.max(0, termExpected - paidSum);
+        const rows = Object.entries(rates).map(([cat, amt]) => {
+          const isExcl = Boolean(excl[cat]);
+          const catPaid = tp.filter(p => p.category === cat).reduce((s, p) => s + Number(p.amount), 0);
+          return `<div class="flex justify-between py-1 text-xs border-b border-slate-800/60 last:border-0">
+            <span class="text-slate-300">${cat}</span>
+            ${isExcl
+              ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[11px]">Not Included</span>`
+              : `<span class="text-slate-300">Paid: <b class="text-emerald-400">${catPaid.toLocaleString()}</b> / ${Number(amt).toLocaleString()}</span>`}
+          </div>`;
+        }).join('');
+        const otherRows = tp.filter(p => p.category === 'Other').map(op => `
+          <div class="flex justify-between py-1 text-xs text-sky-300">
+            <span>Other (${op.other_reason || 'Misc'})</span>
+            <span>Paid: KES ${Number(op.amount).toLocaleString()}</span>
+          </div>
+        `).join('');
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap justify-between pb-2 mb-2 border-b border-slate-800 gap-2">
+            <span class="font-bold text-sm text-white">Term ${term} (${yr})</span>
+            <span class="text-xs font-bold ${termBal > 0 ? 'text-amber-400' : 'text-emerald-400'}">
+              Expected: KES ${termExpected.toLocaleString()} | Paid: KES ${paidSum.toLocaleString()} | Bal: KES ${termBal.toLocaleString()}
+            </span>
+          </div>
+          ${rows}${otherRows}
+        </div>`;
+      }).join('');
+
+      const yearExamIds = new Set(DB.exams.filter(e => Number(e.academic_year || 2026) === yr).map(e => e.id));
+      const exRes = DB.examResults.filter(r => r.student_id === stu.id && yearExamIds.has(r.exam_id));
+      document.getElementById('stu-exams').innerHTML = exRes.length ? exRes.map(r => {
+        const ex = DB.exams.find(e => e.id === r.exam_id);
+        const subComs = r.subject_comments || {};
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <span class="font-bold text-sm text-white">${ex?.exam_name || 'Exam'} (Term ${ex?.term || '-'} • ${yr})</span>
+            <span class="text-xs font-bold text-purple-300">Total: ${r.total_marks} • Avg: ${r.average_marks}% (${r.performance_level})</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${Object.entries(r.marks || {}).map(([sub, sc]) => `<div class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs">
+              <div class="flex justify-between">
+                <span class="text-sky-300 font-semibold">${sub}</span>
+                <b class="text-white">${sc}%</b>
+              </div>
+              ${subComs[sub] ? `<p class="text-[11px] text-slate-400 mt-1">Remark: ${subComs[sub]}</p>` : ''}
+              ${(r.subject_corrections || {})[sub] ? `<p class="text-[11px] text-rose-300 mt-1"><b>Wrong answer / correction:</b> ${(r.subject_corrections || {})[sub]}</p>` : ''}
+            </div>`).join('')}
+          </div>
+          ${r.teacher_comment ? `<p class="text-xs bg-slate-900 border-l-2 border-sky-500 px-3 py-2 text-slate-300"><b class="text-sky-400">Overall Teacher Comment:</b> ${r.teacher_comment}</p>` : ''}
+        </div>`;
+      }).join('') : `<p class="text-xs text-slate-500">No exam results published for ${yr}.</p>`;
+      renderStudentAssignments(stu);
+    }
+
+    function renderStudentAssignments(stu) {
+      const now = Date.now();
+      const list = (DB.assignments || []).filter(a => a.class_id === stu.class_id && (!Array.isArray(a.student_ids) || !a.student_ids.length || a.student_ids.includes(stu.id)));
+      document.getElementById('stu-assignments').innerHTML = list.length ? list.map(a => {
+        const ans = (DB.assignmentAnswers || []).find(x => x.assignment_id === a.id && x.student_id === stu.id);
+        const notOpened = !ans?.opened_at;
+        const tooEarly = a.opens_at && new Date(a.opens_at).getTime() > now;
+        const tooLate = a.due_at && new Date(a.due_at).getTime() < now;
+        const answers = ans?.answers || {};
+        const questions = Array.isArray(a.questions) ? a.questions : [];
+        const detailsId = `assignment-details-${a.id}-${stu.id}`;
+        return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+          <p class="font-bold text-sm text-white">${a.title}</p><p class="text-xs text-sky-300">${a.subject}</p>
+          <p class="text-[11px] text-slate-500">Due: ${a.due_at ? String(a.due_at).replace('T', ' ').slice(0,16) : 'Not set'} • ${ans?.submitted_at ? 'Submitted' : 'Not submitted'} • ${a.duration_minutes ? `${a.duration_minutes} minutes` : 'No timer'}</p>
+          ${tooEarly ? `<p class="text-xs text-amber-400">Not available until ${String(a.opens_at).replace('T', ' ').slice(0,16)}</p>` : `<div class="flex flex-wrap gap-2">
+            <button type="button" onclick="toggleAssignmentDetails('${detailsId}','${a.id}','${stu.id}')" class="px-3 py-1.5 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs font-semibold">Open Assignment</button>
+            <button type="button" onclick="printAssignment('${a.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold">Download / Print</button>
+          </div>
+          <div id="${detailsId}" class="hidden space-y-3 pt-2">${a.instructions ? `<p class="text-xs text-slate-400">${a.instructions}</p>` : ''}${questions.map((q,i) => `<div><label class="block text-xs text-slate-300 mb-1">${i+1}. ${q}</label><textarea id="ans-${a.id}-${i}" rows="3" ${ans?.submitted_at || tooLate ? 'readonly' : ''} class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">${answers[i] || ''}</textarea></div>`).join('')}${!ans?.submitted_at && !tooLate ? `<button type="button" onclick="submitAssignmentAnswers('${a.id}','${stu.id}',${!!a.duration_minutes},${a.duration_minutes || 0})" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Submit Answers</button>` : ''}</div>`}
+          ${ans?.question_marking ? `<div class="space-y-1">${questions.map((q,i) => { const item = ans.question_marking[i] || {}; return `<p class="text-xs text-slate-300"><b>${i+1}. ${q}</b><br><span class="${item.correct ? 'text-emerald-400' : 'text-rose-400'}">${item.correct ? 'Correct / Tick' : 'Needs correction'}</span>${item.correction ? ` — <span class="text-amber-300">${item.correction}</span>` : ''}</p>`; }).join('')}</div>` : ''}
+          ${ans?.marks !== undefined && ans?.marks !== null ? `<p class="text-xs text-emerald-400">Marks: ${ans.marks}</p><p class="text-xs text-slate-300">Feedback: ${ans.feedback || '-'}</p>` : ''}
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500">No assignments for this student.</p>';
+    }
+
+    function printGuardianPaymentReceipt(paymentId) {
+      const payment = (DB.payments || []).find(p => p.id === paymentId);
+      if (!payment) return toast('Payment receipt not found', true);
+      const stu = DB.students.find(s => s.id === payment.student_id);
+      const reason = payment.category === 'Other' ? (payment.other_reason || 'Other') : payment.category;
+      const win = window.open('', '_blank');
+      if (!win) return toast('Allow pop-ups to print or download the receipt', true);
+      win.document.write(`<!DOCTYPE html><html><head><title>Payment Receipt</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:8px;text-align:left}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>Payment Receipt</h1><table><tr><th>Student</th><td>${stu?.full_name || '-'} (${stu?.adm_no || '-'})</td></tr><tr><th>Year / Term</th><td>${payment.academic_year} / Term ${payment.term}</td></tr><tr><th>Reason</th><td>${reason}</td></tr><tr><th>Amount</th><td>KES ${Number(payment.amount).toLocaleString()}</td></tr><tr><th>Payment Date</th><td>${payment.payment_date || '-'}</td></tr><tr><th>Recorded Time</th><td>${String(payment.created_at || '').replace('T',' ').slice(0,19)}</td></tr><tr><th>Reference</th><td>${payment.reference_code || '-'}</td></tr></table></body></html>`);
+      win.document.close();
+    }
+
+    async function toggleAssignmentDetails(detailsId, assignmentId, studentId) {
+      const details = document.getElementById(detailsId);
+      if (!details) return;
+      details.classList.toggle('hidden');
+      if (!details.classList.contains('hidden')) {
+        await fetch(apiUrl('/api/assignments/open'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignment_id: assignmentId, student_id: studentId }) });
+      }
+    }
+
+    async function submitAssignmentAnswers(assignmentId, studentId, timed, duration) {
+      const existing = (DB.assignmentAnswers || []).find(x => x.assignment_id === assignmentId && x.student_id === studentId);
+      if (existing?.submitted_at) return toast('Answers were already submitted. Editing is not allowed.', true);
+      const assignment = (DB.assignments || []).find(a => a.id === assignmentId);
+      const ans = (DB.assignmentAnswers || []).find(x => x.assignment_id === assignmentId && x.student_id === studentId);
+      if (timed) {
+        const opened = ans?.opened_at ? new Date(ans.opened_at).getTime() : Date.now();
+        if (duration * 60000 - (Date.now() - opened) <= 0) return toast('The timed duration has ended', true);
+      }
+      const questions = Array.isArray(assignment.questions) ? assignment.questions : [];
+      const answers = {};
+      questions.forEach((q,i) => { answers[i] = document.getElementById(`ans-${assignmentId}-${i}`)?.value || ''; });
+      const res = await fetch(apiUrl('/api/assignments/submit'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignment_id: assignmentId, student_id: studentId, answers }) });
+      if (!res.ok) return toast('Failed to submit answers', true);
+      toast('Answers submitted to the class teacher');
+      await openStudentPortal();
+    }
+
+    function printAssignment(assignmentId) {
+      const assignment = (DB.assignments || []).find(a => a.id === assignmentId);
+      if (!assignment) return toast('Assignment not found', true);
+      const stu = DB.students.find(s => s.adm_no.toUpperCase() === activeAdm.toUpperCase());
+      const ans = (DB.assignmentAnswers || []).find(x => x.assignment_id === assignmentId && x.student_id === stu?.id);
+      const questions = Array.isArray(assignment.questions) ? assignment.questions : [];
+      const answers = ans?.answers || {};
+      const marking = ans?.question_marking || {};
+      const rows = questions.map((q,i) => `<h3>${i+1}. ${q}</h3><p><b>Answer:</b> ${(answers[i] || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</p><p><b>Marking:</b> ${marking[i]?.correct ? 'Correct / Tick' : 'Needs correction'}${marking[i]?.correction ? ` - ${marking[i].correction}` : ''}</p><div style="height:70px;border:1px solid #777;margin-bottom:16px"></div>`).join('');
+      const win = window.open('', '_blank');
+      if (!win) return toast('Allow pop-ups to print or download the assignment', true);
+      win.document.write(`<!DOCTYPE html><html><head><title>${assignment.title}</title><style>body{font-family:Arial,sans-serif;padding:24px}h1{font-size:20px}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>${assignment.title}</h1><p>${assignment.subject}</p>${rows}<p><b>Overall Marks:</b> ${ans?.marks ?? '-'}</p><p><b>Feedback:</b> ${ans?.feedback || '-'}</p></body></html>`);
+      win.document.close();
+    }
+
+    if (activeAdm) openStudentPortal();
+  </script>
+</body>
+</html>
