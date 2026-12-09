@@ -678,18 +678,37 @@ app.post('/api/clerks/other-payments', async (req, res) => {
 
 app.patch('/api/clerks/other-payments/:id/pay', async (req, res) => {
   try {
-    const { amount, payment_date } = req.body;
+    const { amount, payment_date, reference_code, academic_year, term } = req.body;
     const result = await apiDb.from('other_payments').select('*').eq('id', req.params.id).single();
     if (result.error || !result.data) return res.status(404).json({ error: 'Payment record not found' });
     const paid = Math.max(0, Number(amount || 0));
+    if (!paid || paid > Number(result.data.balance)) return res.status(400).json({ error: 'Enter an amount greater than zero and no more than the bill balance' });
     const balance = Math.max(0, Number(result.data.balance) - paid);
+    const now = new Date().toISOString();
+    const paidAt = payment_date || now;
     const { error } = await apiDb.from('other_payments').update({
       balance,
       payment_status: balance === 0 ? 'Paid' : 'Partially Paid',
-      payment_date: payment_date || new Date().toISOString()
+      payment_date: paidAt
     }).eq('id', req.params.id);
     if (error) throw error;
-    res.json({ ok: true, balance });
+
+    const reason = `${result.data.category}: ${result.data.reason}`;
+    const { data: payment, error: paymentError } = await apiDb.from('fee_payments').insert([{
+      id: crypto.randomUUID(),
+      student_id: result.data.student_id,
+      class_id: result.data.class_id,
+      academic_year: Number(result.data.academic_year || academic_year || new Date(paidAt).getFullYear()),
+      term: Number(term || 0),
+      category: 'Non-Fee Payment',
+      other_reason: reason,
+      amount: paid,
+      payment_date: paidAt,
+      reference_code: (reference_code || '').trim() || null,
+      created_at: now
+    }]).select().single();
+    if (paymentError) throw paymentError;
+    res.json({ ok: true, balance, payment });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
