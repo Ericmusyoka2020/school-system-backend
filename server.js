@@ -1,3 +1,4 @@
+
 require('dotenv').config();
 const crypto = require('crypto');
 const express = require('express');
@@ -49,7 +50,8 @@ class QueryBuilder {
   }
 
   select(columns = '*') {
-    if (this.action !== 'insert' && this.action !== 'upsert') this.action = 'select';
+    if (['insert', 'upsert', 'update'].includes(this.action)) this.returning = true;
+    else this.action = 'select';
     this.selectColumns = columns;
     return this;
   }
@@ -114,8 +116,17 @@ class QueryBuilder {
         let sql = `UPDATE ${table} SET ${keys.map(k => `${quoteIdentifier(k)} = ?`).join(', ')}`;
         const where = this.whereSql(args); sql += where.sql;
         if (this.limitValue) sql += ` LIMIT ${Number(this.limitValue)}`;
-        await db.execute({ sql, args });
-        return { data: null, error: null };
+        const updateResult = await db.execute({ sql, args });
+        if (!this.returning) return { data: null, error: null };
+        if (updateResult.rowsAffected === 0) return { data: null, error: null };
+        const selectArgs = [];
+        let selectSql = `SELECT ${this.selectColumns === '*' ? '*' : this.selectColumns.split(',').map(v => quoteIdentifier(v.trim())).join(', ')} FROM ${table}`;
+        const selectWhere = this.whereSql(selectArgs);
+        selectSql += selectWhere.sql;
+        if (this.limitValue) selectSql += ` LIMIT ${Number(this.limitValue)}`;
+        const selected = await db.execute({ sql: selectSql, args: selectArgs });
+        const rows = selected.rows.map(parseRow);
+        return { data: this.limitValue ? rows[0] || null : rows, error: null };
       }
 
       if (this.action === 'upsert') {
@@ -153,13 +164,19 @@ async function initializeDatabase() {
     `CREATE TABLE IF NOT EXISTS classes (id TEXT PRIMARY KEY, name TEXT, teacher_name TEXT, class_password TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS students (id TEXT PRIMARY KEY, adm_no TEXT UNIQUE, full_name TEXT, class_id TEXT, guardian_name TEXT, guardian_id_no TEXT, guardian_phone TEXT, guardian_password TEXT, guardian_account_created INTEGER DEFAULT 0, excluded_categories TEXT, subjects TEXT, enrolled_date TEXT)`,
     `CREATE TABLE IF NOT EXISTS attendance (student_id TEXT, class_id TEXT, academic_year INTEGER, attendance_date TEXT, status TEXT, PRIMARY KEY(student_id, attendance_date))`,
-    `CREATE TABLE IF NOT EXISTS fee_payments (id TEXT PRIMARY KEY, student_id TEXT, class_id TEXT, academic_year INTEGER, term INTEGER, category TEXT, other_reason TEXT, amount REAL, payment_date TEXT, reference_code TEXT, reversed INTEGER DEFAULT 0, reversal_reason TEXT, reversed_at TEXT, reversed_by TEXT, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS fee_payments (id TEXT PRIMARY KEY, student_id TEXT, class_id TEXT, other_payment_id TEXT, academic_year INTEGER, term INTEGER, category TEXT, other_reason TEXT, amount REAL, payment_date TEXT, reference_code TEXT, reversed INTEGER DEFAULT 0, reversal_reason TEXT, reversed_at TEXT, reversed_by TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS exams (id TEXT PRIMARY KEY, class_id TEXT, academic_year INTEGER, exam_name TEXT, term INTEGER, exam_date TEXT, grade_rules TEXT, remarks TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS exam_results (exam_id TEXT, student_id TEXT, marks TEXT, subject_comments TEXT, subject_corrections TEXT, total_marks REAL, average_marks REAL, performance_level TEXT, teacher_comment TEXT, position INTEGER, PRIMARY KEY(exam_id, student_id))`,
     `CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, title TEXT, message TEXT, target_scope TEXT, target_class_id TEXT, target_student_id TEXT, sender_role TEXT, is_fee_reminder INTEGER DEFAULT 0, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS other_payments (id TEXT PRIMARY KEY, student_id TEXT, class_id TEXT, academic_year INTEGER, category TEXT, reason TEXT, amount REAL, balance REAL DEFAULT 0, witness_name TEXT, recorder_name TEXT, recorder_role TEXT, payment_status TEXT DEFAULT 'Unpaid', recorded_date TEXT, payment_date TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS assignments (id TEXT PRIMARY KEY, class_id TEXT, subject TEXT, title TEXT, instructions TEXT, questions TEXT, student_ids TEXT, duration_minutes INTEGER, opens_at TEXT, due_at TEXT, created_by TEXT, created_at TEXT)`,
-    `CREATE TABLE IF NOT EXISTS assignment_answers (id TEXT PRIMARY KEY, assignment_id TEXT, student_id TEXT, answers TEXT, opened_at TEXT, submitted_at TEXT, marks REAL, feedback TEXT, question_marking TEXT, graded_at TEXT, UNIQUE(assignment_id, student_id))`
+    `CREATE TABLE IF NOT EXISTS assignment_answers (id TEXT PRIMARY KEY, assignment_id TEXT, student_id TEXT, answers TEXT, opened_at TEXT, submitted_at TEXT, marks REAL, feedback TEXT, question_marking TEXT, graded_at TEXT, UNIQUE(assignment_id, student_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_attendance_date_class ON attendance(attendance_date, class_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_attendance_student_status ON attendance(student_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_fee_payments_year_class ON fee_payments(academic_year, class_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_fee_payments_student_date ON fee_payments(student_id, created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_other_payments_student_class ON other_payments(student_id, class_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_exams_class_year ON exams(class_id, academic_year)`
   ].map(sql => ({ sql, args: [] })));
 
   const examResultColumns = await db.execute('PRAGMA table_info(exam_results)');
@@ -167,7 +184,7 @@ async function initializeDatabase() {
     await db.execute('ALTER TABLE exam_results ADD COLUMN subject_corrections TEXT');
   }
   const feePaymentColumns = await db.execute('PRAGMA table_info(fee_payments)');
-  for (const [name, definition] of [['reversed','INTEGER DEFAULT 0'],['reversal_reason','TEXT'],['reversed_at','TEXT'],['reversed_by','TEXT']]) {
+  for (const [name, definition] of [['other_payment_id','TEXT'],['reversed','INTEGER DEFAULT 0'],['reversal_reason','TEXT'],['reversed_at','TEXT'],['reversed_by','TEXT']]) {
     if (feePaymentColumns.rows.every(column => column.name !== name)) await db.execute(`ALTER TABLE fee_payments ADD COLUMN ${name} ${definition}`);
   }
 
@@ -199,6 +216,14 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json());
+app.use(async (req, res, next) => {
+  try {
+    await initialization;
+    next();
+  } catch (error) {
+    res.status(503).json({ error: `Database initialization failed: ${error.message}` });
+  }
+});
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, school: 'StackCrafts Studio School System', mode: 'api', timestamp: new Date().toISOString() });
@@ -482,48 +507,46 @@ app.post('/api/class/subjects', async (req, res) => {
   }
 });
 
-app.patch('/api/class/subjects', async (req, res) => {
+app.patch('/api/class/subjects/:classId', async (req, res) => {
   try {
     const oldName = (req.body.old_name || '').trim();
     const newName = (req.body.new_name || '').trim();
-    if (!oldName || !newName) return res.status(400).json({ error: 'Old and new subject names are required' });
+    const classId = req.params.classId;
+    if (!oldName || !newName || !classId) return res.status(400).json({ error: 'Class, old subject, and new subject names are required' });
     const settings = await apiDb.from('school_settings').select('custom_subjects').eq('id', 1).single();
     if (settings.error) throw settings.error;
     const list = Array.isArray(settings.data?.custom_subjects) ? settings.data.custom_subjects : [];
-    const updated = list.map(subject => subject === oldName ? newName : subject);
-    await apiDb.from('school_settings').update({ custom_subjects: [...new Set(updated)] }).eq('id', 1);
+    if (!list.some(subject => subject.toLowerCase() === newName.toLowerCase())) {
+      await apiDb.from('school_settings').update({ custom_subjects: [...list, newName] }).eq('id', 1);
+    }
 
-    const students = await apiDb.from('students').select('*');
-    if (!students.error) {
-      for (const student of students.data || []) {
-        if (Array.isArray(student.subjects) && student.subjects.includes(oldName)) {
-          await apiDb.from('students').update({ subjects: student.subjects.map(subject => subject === oldName ? newName : subject) }).eq('id', student.id);
-        }
+    const students = await apiDb.from('students').select('*').eq('class_id', classId);
+    if (students.error) throw students.error;
+    for (const student of students.data || []) {
+      if (Array.isArray(student.subjects) && student.subjects.includes(oldName)) {
+        const { error } = await apiDb.from('students').update({ subjects: student.subjects.map(subject => subject === oldName ? newName : subject) }).eq('id', student.id);
+        if (error) throw error;
       }
     }
-    res.json({ ok: true, custom_subjects: [...new Set(updated)] });
+    res.json({ ok: true, class_id: classId, custom_subjects: [...new Set([...list, newName])] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/class/subjects/:name', async (req, res) => {
+app.delete('/api/class/subjects/:classId/:name', async (req, res) => {
   try {
+    const classId = req.params.classId;
     const name = decodeURIComponent(req.params.name).trim();
-    const settings = await apiDb.from('school_settings').select('custom_subjects').eq('id', 1).single();
-    if (settings.error) throw settings.error;
-    const list = Array.isArray(settings.data?.custom_subjects) ? settings.data.custom_subjects : [];
-    await apiDb.from('school_settings').update({ custom_subjects: list.filter(subject => subject !== name) }).eq('id', 1);
-
-    const students = await apiDb.from('students').select('*');
-    if (!students.error) {
-      for (const student of students.data || []) {
-        if (Array.isArray(student.subjects) && student.subjects.includes(name)) {
-          await apiDb.from('students').update({ subjects: student.subjects.filter(subject => subject !== name) }).eq('id', student.id);
-        }
+    const students = await apiDb.from('students').select('*').eq('class_id', classId);
+    if (students.error) throw students.error;
+    for (const student of students.data || []) {
+      if (Array.isArray(student.subjects) && student.subjects.includes(name)) {
+        const { error } = await apiDb.from('students').update({ subjects: student.subjects.filter(subject => subject !== name) }).eq('id', student.id);
+        if (error) throw error;
       }
     }
-    res.json({ ok: true, custom_subjects: list.filter(subject => subject !== name) });
+    res.json({ ok: true, class_id: classId, removed_subject: name });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -532,10 +555,16 @@ app.delete('/api/class/subjects/:name', async (req, res) => {
 app.post('/api/class/students', async (req, res) => {
   try {
     const { adm_no, full_name, class_id, guardian_name, guardian_id_no, guardian_phone } = req.body;
+    const admissionNumber = (adm_no || '').trim().toUpperCase();
+    if (!admissionNumber || !full_name?.trim() || !class_id) {
+      return res.status(400).json({ error: 'Admission number, student name, and class are required' });
+    }
+    const duplicate = await apiDb.from('students').select('id').ilike('adm_no', admissionNumber).single();
+    if (duplicate.data) return res.status(409).json({ error: 'This admission number is already assigned to another student' });
     const { data, error } = await apiDb
       .from('students')
       .insert([{
-        adm_no: adm_no.trim().toUpperCase(),
+        adm_no: admissionNumber,
         full_name: full_name.trim(),
         class_id,
         guardian_name: guardian_name.trim(),
@@ -544,7 +573,13 @@ app.post('/api/class/students', async (req, res) => {
       }])
       .select()
       .single();
-    if (error) throw error;
+    if (error) {
+      if (/unique|constraint/i.test(error.message || '')) {
+        return res.status(409).json({ error: 'This admission number is already assigned to another student' });
+      }
+      throw error;
+    }
+    if (!data) return res.status(500).json({ error: 'Student could not be saved. Please try again.' });
     res.json({ ok: true, student: data });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -554,10 +589,16 @@ app.post('/api/class/students', async (req, res) => {
 app.patch('/api/class/students/:id', async (req, res) => {
   try {
     const { adm_no, full_name, guardian_name, guardian_id_no, guardian_phone } = req.body;
+    const admissionNumber = (adm_no || '').trim().toUpperCase();
+    if (!admissionNumber || !full_name?.trim()) return res.status(400).json({ error: 'Admission number and student name are required' });
+    const duplicate = await apiDb.from('students').select('id').ilike('adm_no', admissionNumber).single();
+    if (duplicate.data && duplicate.data.id !== req.params.id) {
+      return res.status(409).json({ error: 'This admission number is already assigned to another student' });
+    }
     const { data, error } = await apiDb
       .from('students')
       .update({
-        adm_no: adm_no.trim().toUpperCase(),
+        adm_no: admissionNumber,
         full_name: full_name.trim(),
         guardian_name: guardian_name.trim(),
         guardian_id_no: guardian_id_no.trim(),
@@ -566,7 +607,13 @@ app.patch('/api/class/students/:id', async (req, res) => {
       .eq('id', req.params.id)
       .select()
       .single();
-    if (error) throw error;
+    if (error) {
+      if (/unique|constraint/i.test(error.message || '')) {
+        return res.status(409).json({ error: 'This admission number is already assigned to another student' });
+      }
+      throw error;
+    }
+    if (!data) return res.status(404).json({ error: 'Student not found or no details were updated' });
     res.json({ ok: true, student: data });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -698,6 +745,7 @@ app.patch('/api/clerks/other-payments/:id/pay', async (req, res) => {
       id: crypto.randomUUID(),
       student_id: result.data.student_id,
       class_id: result.data.class_id,
+      other_payment_id: result.data.id,
       academic_year: Number(result.data.academic_year || academic_year || new Date(paidAt).getFullYear()),
       term: Number(term || 0),
       category: 'Non-Fee Payment',
@@ -809,6 +857,12 @@ app.patch('/api/clerks/payments/:id/reverse', async (req, res) => {
     const payment = await apiDb.from('fee_payments').select('*').eq('id', req.params.id).single();
     if (payment.error || !payment.data) return res.status(404).json({ error: 'Payment not found' });
     if (Number(payment.data.reversed || 0) === 1) return res.status(409).json({ error: 'Payment has already been reversed' });
+    const recordedAt = Date.parse(payment.data.created_at || '');
+    const expiresAt = recordedAt + 72 * 60 * 60 * 1000;
+    const hoursRemaining = (expiresAt - Date.now()) / (60 * 60 * 1000);
+    if (!Number.isFinite(recordedAt) || hoursRemaining <= 0) {
+      return res.status(410).json({ error: 'The 72-hour payment reversal window has expired', hours_remaining: 0 });
+    }
 
     const student = await apiDb.from('students').select('full_name,adm_no').eq('id', payment.data.student_id).single();
     const now = new Date().toISOString();
@@ -820,6 +874,18 @@ app.patch('/api/clerks/payments/:id/reverse', async (req, res) => {
     }).eq('id', req.params.id);
     if (error) throw error;
 
+    if (payment.data.category === 'Non-Fee Payment' && payment.data.other_payment_id) {
+      const bill = await apiDb.from('other_payments').select('*').eq('id', payment.data.other_payment_id).single();
+      if (bill.data) {
+        const restoredBalance = Number(bill.data.balance || 0) + Number(payment.data.amount || 0);
+        const billUpdate = await apiDb.from('other_payments').update({
+          balance: restoredBalance,
+          payment_status: restoredBalance >= Number(bill.data.amount) ? 'Unpaid' : 'Partially Paid'
+        }).eq('id', bill.data.id);
+        if (billUpdate.error) throw billUpdate.error;
+      }
+    }
+
     const stuName = student.data?.full_name || 'Unknown Student';
     const admNo = student.data?.adm_no || '-';
     await logAdminAudit(
@@ -827,7 +893,7 @@ app.patch('/api/clerks/payments/:id/reverse', async (req, res) => {
       `Student: ${stuName} (${admNo}). Reversed KES ${Number(payment.data.amount).toLocaleString()} for ${payment.data.category === 'Other' ? (payment.data.other_reason || 'Other') : payment.data.category}. Original payment date: ${payment.data.payment_date || '-'}. Reversal reason: ${reversal_reason.trim()}. Reversed by: ${(reversed_by || 'Clerks Office').trim()}.`,
       'Clerks Office'
     );
-    res.json({ ok: true, reversed: true });
+    res.json({ ok: true, reversed: true, hours_remaining: Math.max(0, hoursRemaining) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -847,7 +913,8 @@ app.post('/api/clerks/payments', async (req, res) => {
         other_reason: category === 'Other' ? (other_reason || '').trim() : null,
         amount: Number(amount),
         payment_date,
-        reference_code: (reference_code || '').trim() || null
+        reference_code: (reference_code || '').trim() || null,
+        created_at: new Date().toISOString()
       }])
       .select()
       .single();
