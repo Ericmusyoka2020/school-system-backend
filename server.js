@@ -12,6 +12,7 @@ const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN;
 const db = createClient({ url: TURSO_DATABASE_URL, authToken: TURSO_AUTH_TOKEN });
 
 const jsonColumns = new Set(['available_years', 'custom_subjects', 'term_fees', 'excluded_categories', 'subjects', 'marks', 'subject_comments', 'subject_corrections', 'grade_rules', 'remarks', 'questions', 'answers', 'question_marking', 'student_ids']);
+const timestampedTables = new Set(['classes', 'fee_payments', 'exams', 'announcements', 'other_payments', 'assignments']);
 
 function parseRow(row) {
   if (!row) return row;
@@ -94,6 +95,7 @@ class QueryBuilder {
           const row = original.id || this.table === 'attendance' || this.table === 'exam_results'
             ? original
             : { id: crypto.randomUUID(), ...original };
+          if (timestampedTables.has(this.table) && !row.created_at) row.created_at = new Date().toISOString();
           const keys = Object.keys(row).filter(k => row[k] !== undefined);
           const args = keys.map(k => sqlValue(row[k]));
           const sql = `INSERT INTO ${table} (${keys.map(quoteIdentifier).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`;
@@ -162,7 +164,7 @@ async function initializeDatabase() {
     `CREATE TABLE IF NOT EXISTS classes (id TEXT PRIMARY KEY, name TEXT, teacher_name TEXT, class_password TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS students (id TEXT PRIMARY KEY, adm_no TEXT UNIQUE, full_name TEXT, class_id TEXT, guardian_name TEXT, guardian_id_no TEXT, guardian_phone TEXT, guardian_password TEXT, guardian_account_created INTEGER DEFAULT 0, excluded_categories TEXT, subjects TEXT, enrolled_date TEXT)`,
     `CREATE TABLE IF NOT EXISTS attendance (student_id TEXT, class_id TEXT, academic_year INTEGER, attendance_date TEXT, status TEXT, PRIMARY KEY(student_id, attendance_date))`,
-    `CREATE TABLE IF NOT EXISTS fee_payments (id TEXT PRIMARY KEY, student_id TEXT, class_id TEXT, other_payment_id TEXT, academic_year INTEGER, term INTEGER, category TEXT, other_reason TEXT, amount REAL, payment_date TEXT, reference_code TEXT, reversed INTEGER DEFAULT 0, reversal_reason TEXT, reversed_at TEXT, reversed_by TEXT, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS fee_payments (id TEXT PRIMARY KEY, student_id TEXT, class_id TEXT, other_payment_id TEXT, academic_year INTEGER, term INTEGER, category TEXT, other_reason TEXT, amount REAL, payment_date TEXT, reference_code TEXT, reversed INTEGER DEFAULT 0, reversal_reason TEXT, reversed_at TEXT, reversed_by TEXT, created_at TEXT, updated_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS exams (id TEXT PRIMARY KEY, class_id TEXT, academic_year INTEGER, exam_name TEXT, term INTEGER, exam_date TEXT, grade_rules TEXT, remarks TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS exam_results (exam_id TEXT, student_id TEXT, marks TEXT, subject_comments TEXT, subject_corrections TEXT, total_marks REAL, average_marks REAL, performance_level TEXT, teacher_comment TEXT, position INTEGER, PRIMARY KEY(exam_id, student_id))`,
     `CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, title TEXT, message TEXT, target_scope TEXT, target_class_id TEXT, target_student_id TEXT, sender_role TEXT, is_fee_reminder INTEGER DEFAULT 0, created_at TEXT)`,
@@ -187,7 +189,7 @@ async function initializeDatabase() {
     await db.execute('ALTER TABLE exam_results ADD COLUMN subject_corrections TEXT');
   }
   const feePaymentColumns = await db.execute('PRAGMA table_info(fee_payments)');
-  for (const [name, definition] of [['other_payment_id','TEXT'],['reversed','INTEGER DEFAULT 0'],['reversal_reason','TEXT'],['reversed_at','TEXT'],['reversed_by','TEXT']]) {
+  for (const [name, definition] of [['other_payment_id','TEXT'],['reversed','INTEGER DEFAULT 0'],['reversal_reason','TEXT'],['reversed_at','TEXT'],['reversed_by','TEXT'],['updated_at','TEXT']]) {
     if (feePaymentColumns.rows.every(column => column.name !== name)) await db.execute(`ALTER TABLE fee_payments ADD COLUMN ${name} ${definition}`);
   }
 
@@ -266,7 +268,7 @@ async function getFullState() {
   await initialization;
   if (stateCache && Date.now() - stateCacheAt < 3000) return stateCache;
   const revision = stateRevision;
-  const [settingsRes, classesRes, studentsRes, attRes, payRes, examsRes, resultsRes, annRes, otherPayRes, assignmentRes, answerRes, studentTermFeesRes, termGradeRulesRes] =
+  const [settingsRes, classesRes, studentsRes, attRes, payRes, examsRes, resultsRes, annRes, otherPayRes, assignmentRes, answerRes, termGradeRulesRes] =
     await Promise.all([
       apiDb.from('school_settings').select('*').eq('id', 1).single(),
       apiDb.from('classes').select('*').order('name'),
@@ -279,11 +281,10 @@ async function getFullState() {
       apiDb.from('other_payments').select('*').order('created_at', { ascending: false }),
       apiDb.from('assignments').select('*').order('created_at', { ascending: false }),
       apiDb.from('assignment_answers').select('*'),
-      apiDb.from('student_term_fees').select('*'),
       apiDb.from('term_grade_rules').select('*')
     ]);
 
-  const firstErr = [settingsRes, classesRes, studentsRes, attRes, payRes, examsRes, resultsRes, annRes, otherPayRes, assignmentRes, answerRes, studentTermFeesRes, termGradeRulesRes].find(r => r.error);
+  const firstErr = [settingsRes, classesRes, studentsRes, attRes, payRes, examsRes, resultsRes, annRes, otherPayRes, assignmentRes, answerRes, termGradeRulesRes].find(r => r.error);
   if (firstErr) throw new Error(firstErr.error.message);
 
   const settings = settingsRes.data ? { ...settingsRes.data } : null;
@@ -304,7 +305,6 @@ async function getFullState() {
     otherPayments: otherPayRes.data || [],
     assignments: assignmentRes.data || [],
     assignmentAnswers: answerRes.data || [],
-    studentTermFees: studentTermFeesRes.data || [],
     termGradeRules: termGradeRulesRes.data || []
   };
   if (revision === stateRevision) {
@@ -949,6 +949,54 @@ app.post('/api/clerks/payments', async (req, res) => {
   }
 });
 
+app.patch('/api/clerks/payments/:id/amount', async (req, res) => {
+  try {
+    const newAmount = Number(req.body.amount);
+    if (!Number.isFinite(newAmount) || newAmount <= 0) {
+      return res.status(400).json({ error: 'Payment amount must be greater than zero' });
+    }
+    const existing = await apiDb.from('fee_payments').select('*').eq('id', req.params.id).single();
+    if (existing.error || !existing.data) return res.status(404).json({ error: 'Payment record not found' });
+    if (Number(existing.data.reversed || 0) === 1) return res.status(409).json({ error: 'Historical reversed payments cannot be edited' });
+
+    const oldAmount = Number(existing.data.amount || 0);
+    const updatedAt = new Date().toISOString();
+    const statements = [{
+      sql: `UPDATE fee_payments SET amount = ?, updated_at = ? WHERE id = ?`,
+      args: [newAmount, updatedAt, req.params.id]
+    }];
+    let updatedBillBalance;
+    let updatedBillStatus;
+    if (existing.data.category === 'Non-Fee Payment' && existing.data.other_payment_id) {
+      const bill = await apiDb.from('other_payments').select('*').eq('id', existing.data.other_payment_id).single();
+      if (bill.error) throw bill.error;
+      if (bill.data) {
+        updatedBillBalance = Math.min(
+          Number(bill.data.amount || 0),
+          Math.max(0, Number(bill.data.balance || 0) + oldAmount - newAmount)
+        );
+        updatedBillStatus = updatedBillBalance === 0 ? 'Paid' : updatedBillBalance >= Number(bill.data.amount || 0) ? 'Unpaid' : 'Partially Paid';
+        statements.push({
+          sql: `UPDATE other_payments SET balance = ?, payment_status = ? WHERE id = ?`,
+          args: [updatedBillBalance, updatedBillStatus, bill.data.id]
+        });
+      }
+    }
+    await db.batch(statements);
+
+    const student = await apiDb.from('students').select('full_name, adm_no').eq('id', existing.data.student_id).single();
+    const studentLabel = student.data ? `${student.data.full_name} (${student.data.adm_no})` : existing.data.student_id;
+    const reason = existing.data.other_reason || existing.data.category;
+    await logAdminAudit(
+      `Clerks Edited Payment — ${student.data?.adm_no || existing.data.student_id}`,
+      `${studentLabel}: ${reason}, Term ${existing.data.term || '-'} ${existing.data.academic_year || ''}, changed from KES ${oldAmount.toLocaleString()} to KES ${newAmount.toLocaleString()}.`
+    );
+    res.json({ ok: true, payment: { ...existing.data, amount: newAmount, updated_at: updatedAt }, bill_balance: updatedBillBalance, bill_status: updatedBillStatus });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch('/api/clerks/students/:id/exclusions', async (req, res) => {
   try {
     const { excluded_categories, changed_category, is_excluded } = req.body;
@@ -966,31 +1014,6 @@ app.patch('/api/clerks/students/:id/exclusions', async (req, res) => {
       );
     }
     res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.patch('/api/clerks/students/:id/fee-balance', async (req, res) => {
-  try {
-    const year = Number(req.body.academic_year);
-    const term = Number(req.body.term);
-    const dueAmount = Number(req.body.due_amount);
-    if (!Number.isInteger(year) || !Number.isInteger(term) || term < 1 || term > 3 || !Number.isFinite(dueAmount) || dueAmount < 0) {
-      return res.status(400).json({ error: 'Enter a valid academic year, term, and non-negative amount due' });
-    }
-    const student = await apiDb.from('students').select('id,full_name,adm_no').eq('id', req.params.id).single();
-    if (student.error || !student.data) return res.status(404).json({ error: 'Student not found' });
-    const updatedAt = new Date().toISOString();
-    await db.execute({
-      sql: `INSERT INTO student_term_fees (student_id, academic_year, term, due_amount, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(student_id, academic_year, term) DO UPDATE SET due_amount = excluded.due_amount, updated_at = excluded.updated_at`,
-      args: [req.params.id, year, term, dueAmount, updatedAt]
-    });
-    await logAdminAudit(
-      `Clerks Adjusted Term Due — ${student.data.adm_no}`,
-      `Term ${term} of ${year} due for ${student.data.full_name} (${student.data.adm_no}) was set to KES ${dueAmount.toLocaleString()}.`
-    );
-    res.json({ ok: true, student_id: req.params.id, academic_year: year, term, due_amount: dueAmount, updated_at: updatedAt });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
